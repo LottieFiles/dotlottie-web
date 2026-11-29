@@ -12,40 +12,40 @@ const dotLottieSrc = new URL('../../../fixtures/test.lottie', import.meta.url).h
 
 const themeData = JSON.stringify({ rules: [{ id: 'c0', type: 'Color', value: [1, 0, 1] }] });
 
-describe('DotLottieVue themeData', () => {
-  let app: App | undefined;
+let app: App | undefined;
 
-  afterEach(() => {
-    app?.unmount();
-    app = undefined;
-    vi.restoreAllMocks();
+afterEach(() => {
+  app?.unmount();
+  app = undefined;
+  vi.restoreAllMocks();
+});
+
+function mount(props: Record<string, unknown>): { instance: () => DotLottie } {
+  let component: DotLottieVueInstance | null = null;
+
+  app = createApp({
+    render: () =>
+      h(DotLottieVue, {
+        ...props,
+        ref: (el: unknown) => {
+          component = el as DotLottieVueInstance | null;
+        },
+      }),
   });
+  app.mount(document.body.appendChild(document.createElement('div')));
 
-  function mount(props: Record<string, unknown>): { instance: () => DotLottie } {
-    let component: DotLottieVueInstance | null = null;
+  return {
+    instance: () => {
+      const instance = component?.getDotLottieInstance();
 
-    app = createApp({
-      render: () =>
-        h(DotLottieVue, {
-          ...props,
-          ref: (el: unknown) => {
-            component = el as DotLottieVueInstance | null;
-          },
-        }),
-    });
-    app.mount(document.body.appendChild(document.createElement('div')));
+      if (!instance) throw new Error('expected a player instance');
 
-    return {
-      instance: () => {
-        const instance = component?.getDotLottieInstance();
+      return instance;
+    },
+  };
+}
 
-        if (!instance) throw new Error('expected a player instance');
-
-        return instance;
-      },
-    };
-  }
-
+describe('DotLottieVue themeData', () => {
   test('applies the initial themeData once the animation loads', async () => {
     const setThemeData = vi.spyOn(DotLottie.prototype, 'setThemeData');
     const { instance } = mount({ src: lottieSrc, autoplay: true, themeData });
@@ -73,5 +73,17 @@ describe('DotLottieVue themeData', () => {
       expect(setThemeData).toHaveBeenCalledTimes(2);
       expect(setThemeData).toHaveBeenLastCalledWith(themeData);
     });
+  });
+});
+
+describe('DotLottieVue useFrameInterpolation', () => {
+  test('keeps the core default (true) when the prop is omitted', async () => {
+    const { instance } = mount({ src: lottieSrc });
+
+    await vi.waitFor(() => {
+      expect(instance().isLoaded).toBe(true);
+    });
+
+    expect(instance().useFrameInterpolation).toBe(true);
   });
 });
