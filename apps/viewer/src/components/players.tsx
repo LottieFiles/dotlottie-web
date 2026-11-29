@@ -1,4 +1,3 @@
-import { type DotLottieCommonPlayer, DotLottiePlayer } from '@dotlottie/react-player';
 import {
   type DotLottie,
   DotLottieReact,
@@ -30,6 +29,7 @@ import {
 import DotLottieCDNPlayer from './dotlottie-cdn-player';
 import DotLottieGPUPlayer from './dotlottie-gpu-player';
 import LoadTime from './load-time';
+import { LOTTIE_WEB_VERSION, LottieWeb, type LottieWebHandle } from './lottie-web';
 
 setDotLottieWasmUrl(dotLottieWasmUrl);
 
@@ -38,7 +38,7 @@ interface PlayersProps {
 }
 
 export default function Players({ onDotLottieChange }: PlayersProps) {
-  const lottieWebRef = useRef<DotLottieCommonPlayer | null>(null);
+  const lottieWebRef = useRef<LottieWebHandle | null>(null);
   const [dotLottie, setDotLottieState] = useState<DotLottie | null>(null);
 
   const setDotLottie = useCallback(
@@ -241,13 +241,11 @@ export default function Players({ onDotLottieChange }: PlayersProps) {
         </div>
         {isJson && showLottieWeb ? (
           <div className="flex flex-col lottie-web">
-            <LoadTime version="v5.12.2" className="mb-4" title="Lottie Web" />
+            <LoadTime version={`v${LOTTIE_WEB_VERSION}`} className="mb-4" title="Lottie Web" />
             <div className="flex items-center justify-center flex-grow p-4">
               <div style={{ width: '350px', height: '350px' }}>
-                <DotLottiePlayer
-                  lottieRef={(ref) => {
-                    lottieWebRef.current = ref;
-                  }}
+                <LottieWeb
+                  ref={lottieWebRef}
                   background={backgroundColor}
                   autoplay={autoplay}
                   loop={loop}

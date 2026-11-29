@@ -44,7 +44,7 @@ export const DEFAULT_SRC = 'https://lottie.host/779299c1-d174-4359-a66b-6253897b
 
 const initialState: AnimationSlice = {
   src: DEFAULT_SRC,
-  isJson: true,
+  isJson: false,
   theme: '',
   speed: 1,
   volume: 1,
