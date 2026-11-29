@@ -97,6 +97,21 @@ describe('DotLottieWorker canvas adoption (React StrictMode pattern)', () => {
     }
   });
 
+  test('destroy() on a facade adopted mid-create leaves the adopter alive', async () => {
+    const canvas = createCanvas();
+    const first = new DotLottieWorker({ canvas, src });
+    const second = new DotLottieWorker({ canvas, src, autoplay: true });
+    const loaded = new Promise<void>((resolve) => second.addEventListener('load', () => resolve()));
+
+    await first.destroy();
+    await loaded;
+
+    expect(second.isLoaded).toBe(true);
+
+    await second.destroy();
+    canvas.remove();
+  });
+
   test('destroy after load → immediate re-create cancels the pending teardown and adopts', async () => {
     const canvas = createCanvas();
     const transferSpy = vi.spyOn(canvas, 'transferControlToOffscreen');
