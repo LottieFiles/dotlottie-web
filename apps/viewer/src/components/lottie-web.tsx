@@ -1,4 +1,4 @@
-import { type CSSProperties, type Ref, useEffect, useImperativeHandle, useRef } from 'react';
+import { type CSSProperties, type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
 
 export const LOTTIE_WEB_VERSION = '5.13.0';
 
@@ -51,6 +51,7 @@ export function LottieWeb({ autoplay = false, background, loop = false, ref, spe
   const containerRef = useRef<HTMLDivElement>(null);
   const animationRef = useRef<AnimationItem | null>(null);
   const configRef = useRef({ autoplay, loop, speed });
+  const [failed, setFailed] = useState(false);
 
   configRef.current = { autoplay, loop, speed };
 
@@ -66,6 +67,8 @@ export function LottieWeb({ autoplay = false, background, loop = false, ref, spe
 
   useEffect(() => {
     let cancelled = false;
+
+    setFailed(false);
 
     Promise.all([loadLottieWeb(), fetch(src).then((response) => response.json())])
       .then(([lottie, animationData]) => {
@@ -86,12 +89,16 @@ export function LottieWeb({ autoplay = false, background, loop = false, ref, spe
       })
       .catch((error) => {
         console.error('[LottieWeb] Failed to load:', error);
+
+        if (!cancelled) setFailed(true);
       });
 
     return () => {
       cancelled = true;
       animationRef.current?.destroy();
       animationRef.current = null;
+      // a failed load can leave a half-built svg behind
+      containerRef.current?.replaceChildren();
     };
   }, [src]);
 
@@ -105,5 +112,14 @@ export function LottieWeb({ autoplay = false, background, loop = false, ref, spe
     }
   }, [loop]);
 
-  return <div ref={containerRef} style={{ width: '100%', height: '100%', background, ...style }} />;
+  return (
+    <div style={{ width: '100%', height: '100%', background, ...style }}>
+      {failed ? (
+        <div className="flex items-center justify-center h-full p-4 text-sm text-center text-secondary">
+          lottie-web could not render this animation
+        </div>
+      ) : null}
+      <div ref={containerRef} style={{ width: '100%', height: '100%', display: failed ? 'none' : undefined }} />
+    </div>
+  );
 }
