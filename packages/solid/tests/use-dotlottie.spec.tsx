@@ -3,9 +3,6 @@ import { createRoot, createSignal } from 'solid-js';
 import { expect, it, vi } from 'vitest';
 import { useDotLottie } from '../src/use-dotlottie';
 
-// Exercise client-side effects in the Solid package's Node test environment.
-vi.mock('solid-js', () => vi.importActual<typeof import('solid-js')>('solid-js/dist/solid.js'));
-
 vi.mock('@lottiefiles/dotlottie-web', () => ({
   DotLottie: class {
     isLoaded = true;
