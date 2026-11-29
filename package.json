@@ -39,7 +39,7 @@
     "@lottiefiles/remark-preset": "1.0.0",
     "@lottiefiles/tsconfig": "2.0.0",
     "@size-limit/preset-big-lib": "^11.1.6",
-    "@vitest/coverage-istanbul": "^4.0.18",
+    "@vitest/coverage-istanbul": "^4.1.11",
     "lefthook": "^2.1.0",
     "npm-check-updates": "19.3.2",
     "playwright": "1.60.0",
@@ -49,7 +49,7 @@
     "syncpack": "13.0.4",
     "turbo": "2.8.7",
     "typescript": "6.0.3",
-    "vitest": "^4.0.18",
+    "vitest": "^4.1.11",
     "zx": "8.8.5"
   },
   "pnpm": {

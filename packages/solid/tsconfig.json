@@ -6,6 +6,7 @@
   "compilerOptions": {
     "jsx": "preserve",
     "jsxImportSource": "solid-js",
-    "exactOptionalPropertyTypes": false
+    "exactOptionalPropertyTypes": false,
+    "moduleResolution": "bundler"
   }
 }
