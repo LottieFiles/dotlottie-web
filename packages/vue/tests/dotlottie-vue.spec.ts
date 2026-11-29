@@ -74,6 +74,29 @@ describe('DotLottieVue themeData', () => {
       expect(setThemeData).toHaveBeenLastCalledWith(themeData);
     });
   });
+
+  test('resets the segment when the segment prop is cleared', async () => {
+    const props = reactive<{ src: string; segment?: [number, number] }>({ src: dotLottieSrc });
+    const { instance } = mount(props);
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+
+    const player = instance();
+    const setSegment = vi.spyOn(player, 'setSegment');
+    const resetSegment = vi.spyOn(player, 'resetSegment');
+
+    props.segment = [0, 10];
+    await nextTick();
+
+    expect(setSegment).toHaveBeenCalledWith(0, 10);
+    expect(player.segment).toEqual([0, 10]);
+
+    props.segment = undefined;
+    await nextTick();
+
+    expect(resetSegment).toHaveBeenCalledTimes(1);
+    expect(player.segment).toEqual([0, player.totalFrames - 1]);
+  });
 });
 
 describe('DotLottieVue useFrameInterpolation', () => {
