@@ -21,6 +21,7 @@ import BaseSelect from './form/base-select';
 import InputLabel from './form/input-label';
 import StepSelect from './form/step-select';
 import Switch from './form/switch';
+import { LOTTIE_WEB_VERSION } from './lottie-web';
 
 export default function Controls() {
   const speed = useAppSelector((state) => state.viewer.speed);
@@ -81,7 +82,7 @@ export default function Controls() {
           />
         </InputLabel>
         {isJson && (
-          <InputLabel lablel="Lottie Web v5.12.2">
+          <InputLabel lablel={`Lottie Web v${LOTTIE_WEB_VERSION}`}>
             <Switch
               onChange={(value) => dispatch(setShowLottieWeb(value === 'true'))}
               items={[

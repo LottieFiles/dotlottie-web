@@ -1,6 +1,5 @@
 import { ChevronUpDownIcon } from '@heroicons/react/20/solid';
 import { DotLottieReact, DotLottieWorkerReact, setWasmUrl as setDotLottieWasmUrl } from '@lottiefiles/dotlottie-react';
-import { Player as LottieWeb } from '@lottiefiles/react-lottie-player';
 import InitCanvasKit from 'canvaskit-wasm/bin/full/canvaskit';
 import { type JSX, useCallback, useEffect, useRef, useState } from 'react';
 import { isMobile } from 'react-device-detect';
@@ -9,6 +8,7 @@ import dotLottieWasmUrl from '../../../../packages/web/src/core/dotlottie-player
 import webglWasmUrl from '../../../../packages/web/src/webgl/dotlottie-player.wasm?url';
 import webgpuWasmUrl from '../../../../packages/web/src/webgpu/dotlottie-player.wasm?url';
 import skottieWasmUrl from '../../node_modules/canvaskit-wasm/bin/full/canvaskit.wasm?url';
+import { LottieWeb } from '../components/lottie-web';
 import { Skottie as SkottiePlayer, setCanvasKit } from '../components/skottie';
 
 setDotLottieWasmUrl(window.location.origin + dotLottieWasmUrl);
