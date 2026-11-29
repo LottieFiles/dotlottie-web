@@ -9,6 +9,7 @@ vi.mock('@lottiefiles/dotlottie-web', () => ({
   DotLottie: class {
     load = load;
     destroy = vi.fn();
+    resetSegment = vi.fn();
     stateMachineSetConfig = vi.fn();
   },
 }));
