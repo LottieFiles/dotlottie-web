@@ -54,6 +54,7 @@
 
 	let canvas: HTMLCanvasElement;
 	let dotLottie: DotLottie | undefined = $state(undefined);
+	let isReady = $state(false);
 	let prevSrc: Config['src'];
 	let prevData: Config['data'];
 
@@ -87,12 +88,21 @@
 			}))
 		);
 
+		// load() is ignored until the player is ready, so remember what the constructor received
+		// and let the src/data effects load anything that changes in the meantime.
+		prevSrc = untrack(() => src);
+		prevData = untrack(() => data);
+		instance.addEventListener('ready', () => {
+			isReady = true;
+		});
+
 		dotLottie = instance;
 		untrack(() => dotLottieRefCallback?.(instance));
 
 		return () => {
 			instance.destroy();
 			dotLottie = undefined;
+			isReady = false;
 		};
 	});
 
@@ -207,7 +217,7 @@
 	});
 
 	$effect(() => {
-		if (dotLottie && typeof src === 'string' && src !== prevSrc) {
+		if (dotLottie && isReady && typeof src === 'string' && src !== prevSrc) {
 			prevSrc = src;
 			dotLottie.load({
 				src,
@@ -237,6 +247,7 @@
 	$effect(() => {
 		if (
 			dotLottie &&
+			isReady &&
 			(typeof data === 'string' || typeof data === 'object') &&
 			data !== undefined &&
 			data !== prevData

@@ -785,4 +785,40 @@ describe('DotLottieSvelte', () => {
       expect(stateMachineSetConfig).toHaveBeenCalledWith(config);
     });
   });
+
+  test.each(['src', 'data'] as const)('loads a %s changed before the player is ready', async (prop) => {
+    // eslint-disable-next-line node/no-unsupported-features/node-builtins
+    const [first, second] =
+      prop === 'src'
+        ? [lottieSrc, dotLottieSrc]
+        : await Promise.all(
+            [10, 20].map(async (op) => JSON.stringify({ ...(await (await fetch(lottieSrc)).json()), op })),
+          );
+    const load = vi.spyOn(DotLottie.prototype, 'load');
+    const onLoad = vi.fn();
+    let dotLottie: DotLottie | undefined;
+
+    const { rerender } = render(DotLottieSvelte, {
+      [prop]: first,
+      dotLottieRefCallback: (instance: DotLottie) => {
+        dotLottie = instance;
+        instance.addEventListener('load', onLoad);
+      },
+    });
+
+    await vi.waitFor(() => expect(dotLottie).toBeDefined());
+    expect(dotLottie?.isReady).toBe(false);
+
+    await rerender({ [prop]: second });
+
+    await vi.waitFor(() => expect(onLoad).toHaveBeenCalled());
+    expect(load).toHaveBeenLastCalledWith(expect.objectContaining({ [prop]: second }));
+    if (prop === 'data') {
+      expect(dotLottie?.totalFrames).toBe(20);
+    } else {
+      expect(dotLottie?.manifest).not.toBeNull();
+    }
+
+    load.mockRestore();
+  });
 });
