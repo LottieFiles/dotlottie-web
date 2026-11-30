@@ -1607,6 +1607,31 @@ describe.each([
 
   // a worker has no HTMLMediaElement, so audio only plays on the main thread
   (isWorker ? describe.skip : describe)('audio', () => {
+    test.each([0, 0.25])('plays replacement audio at volume %s', async (volume) => {
+      const audioAtPlay = vi.fn();
+      const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+        audioAtPlay(this.volume, this.muted);
+
+        return Promise.resolve();
+      });
+      const onLoad = vi.fn();
+
+      try {
+        dotLottie = new DotLottie({ canvas, src: audioSrc, volume: 0.75 });
+        dotLottie.addEventListener('load', onLoad);
+        await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(1));
+
+        dotLottie.load({ src: audioSrc, volume });
+        await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(2));
+        dotLottie.play();
+
+        await vi.waitFor(() => expect(audioAtPlay).toHaveBeenCalledWith(volume, volume === 0));
+        expect(dotLottie.volume).toBe(volume);
+      } finally {
+        play.mockRestore();
+      }
+    });
+
     test('replays an audio layer that spans the whole animation', async () => {
       // headless Chrome rejects play() without a user gesture
       const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
