@@ -252,9 +252,7 @@ export const useDotLottie = (config: DotLottieConfig): UseDotLottieReturn => {
 
     if (!dotLottieInstance) return;
 
-    if (typeof config.marker === 'string') {
-      dotLottieInstance.setMarker(config.marker);
-    }
+    dotLottieInstance.setMarker(config.marker ?? '');
   });
 
   // animationId reactivity

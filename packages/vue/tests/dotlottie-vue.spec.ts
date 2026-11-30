@@ -99,6 +99,27 @@ describe('DotLottieVue themeData', () => {
   });
 });
 
+describe('DotLottieVue marker', () => {
+  test('restores the full frame range when the marker prop is cleared', async () => {
+    const props = reactive<{ src: string; marker?: string }>({ src: dotLottieSrc, marker: 'Marker_3' });
+    const { instance } = mount(props);
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+
+    const player = instance();
+    const fullRange = [0, player.totalFrames - 1];
+
+    expect(player.marker).toBe('Marker_3');
+    expect(player.segment).not.toEqual(fullRange);
+
+    props.marker = undefined;
+    await nextTick();
+
+    expect(player.marker).toBe('');
+    expect(player.segment).toEqual(fullRange);
+  });
+});
+
 describe('DotLottieVue useFrameInterpolation', () => {
   test('keeps the core default (true) when the prop is omitted', async () => {
     const { instance } = mount({ src: lottieSrc });
