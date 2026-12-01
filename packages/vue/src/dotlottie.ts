@@ -181,8 +181,8 @@ export const DotLottieVue = defineComponent({
     watch(
       () => speed?.value,
       (newVal) => {
-        if (dotLottie && typeof newVal !== 'undefined') {
-          dotLottie.setSpeed(newVal);
+        if (dotLottie) {
+          dotLottie.setSpeed(newVal ?? 1);
         }
       },
     );
