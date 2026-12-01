@@ -1618,7 +1618,7 @@ export class DotLottie {
       ...restConfig,
       // devicePixelRatio is a special case, it should be set to the default value if it's not provided
       devicePixelRatio: devicePixelRatio || getDefaultDPR(),
-      freezeOnOffscreen: freezeOnOffscreen ?? true,
+      freezeOnOffscreen: freezeOnOffscreen ?? this._renderConfig.freezeOnOffscreen ?? true,
       ...(quality !== undefined && { quality }),
     };
 
