@@ -1975,11 +1975,22 @@ describe.each([
 
       expect(dotLottie.isFrozen).toBe(false);
 
-      dotLottie.unfreeze();
+      await dotLottie.unfreeze();
 
       expect(dotLottie.isFrozen).toBe(false);
       expect(dotLottie.isPlaying).toBe(true);
 
+      expect(onUnfreeze).toHaveBeenCalledTimes(0);
+
+      await dotLottie.pause();
+
+      expect(dotLottie.isPaused).toBe(true);
+      expect(dotLottie.isFrozen).toBe(false);
+
+      await dotLottie.unfreeze();
+
+      expect(dotLottie.isPaused).toBe(true);
+      expect(dotLottie.isFrozen).toBe(false);
       expect(onUnfreeze).toHaveBeenCalledTimes(0);
     });
   });
