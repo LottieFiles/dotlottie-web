@@ -124,6 +124,10 @@ export class DotLottie {
 
   private _pendingLoad: { data?: Data; dataPromise?: Promise<string | ArrayBuffer> | null; src?: string } | null = null;
 
+  // Replacement requested before the core exists. Applied once wasm is ready so
+  // it replaces the constructor animation instead of being dropped.
+  private _queuedLoad: Omit<Config, 'canvas'> | null = null;
+
   private _srcFetchAbort: AbortController | null = null;
 
   private _loadGeneration = 0;
@@ -261,6 +265,15 @@ export class DotLottie {
 
         // A ready listener can replace the initial animation or destroy the player.
         if (loadGeneration !== this._loadGeneration) return;
+
+        const queuedLoad = this._queuedLoad;
+
+        if (queuedLoad?.data || queuedLoad?.src) {
+          this._queuedLoad = null;
+          this.load(queuedLoad);
+
+          return;
+        }
 
         if (config.data) {
           if (this._canvas) {
@@ -944,7 +957,18 @@ export class DotLottie {
    * @param config - Configuration for the new animation (all Config properties except canvas)
    */
   public load(config: Omit<Config, 'canvas'>): void {
-    if (this._dotLottieCore === null) return;
+    if (this._dotLottieCore === null) {
+      if (config.data || config.src) {
+        // Newest replacement wins. Abort the constructor fetch so it cannot
+        // commit the original animation after this returns.
+        this._queuedLoad = config;
+        this._srcFetchAbort?.abort();
+      }
+
+      return;
+    }
+
+    this._queuedLoad = null;
 
     if (config.data || config.src) this._invalidateAnimationLoad();
 
@@ -1422,6 +1446,7 @@ export class DotLottie {
    * Stops playback, removes event listeners, and frees WASM memory. Call when the player is no longer needed.
    */
   public destroy(): void {
+    this._queuedLoad = null;
     this._invalidateAnimationLoad();
     this._stopAnimationLoop();
 

@@ -2,4 +2,4 @@
 "@lottiefiles/dotlottie-web": patch
 ---
 
-Preserve replacement animations loaded while a DotLottieWorker player is being created.
+Apply a replacement animation loaded while the player is still starting, including a fresh worker.

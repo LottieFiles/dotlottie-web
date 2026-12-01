@@ -76,6 +76,38 @@ test('load during worker creation sends the replacement after create', async () 
   }
 });
 
+test('load during creation on a fresh worker replaces the animation', async () => {
+  const canvas = createCanvas();
+  const initial = new URL('../../../fixtures/test.json', import.meta.url).href;
+  const replacement = new URL('../../../fixtures/test.lottie', import.meta.url).href;
+  const player = new DotLottieWorker({
+    canvas,
+    src: initial,
+    workerId: 'fresh-load-during-create',
+  });
+  const loadedManifest: boolean[] = [];
+
+  player.addEventListener('load', () => {
+    loadedManifest.push(player.manifest !== null);
+  });
+
+  try {
+    await player.load({ src: replacement });
+
+    await vi.waitFor(
+      () => {
+        expect(player.manifest).not.toBeNull();
+      },
+      { timeout: 15000 },
+    );
+
+    expect(loadedManifest).toEqual([true]);
+  } finally {
+    await player.destroy();
+    canvas.remove();
+  }
+}, 20000);
+
 describe('DotLottieWorker canvas adoption (React StrictMode pattern)', () => {
   test('destroy → immediate re-create on the same canvas adopts the worker-side instance', async () => {
     const canvas = createCanvas();
