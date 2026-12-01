@@ -1177,6 +1177,8 @@ export class DotLottie {
       return;
     }
 
+    const frameId = this._animationFrameId;
+
     try {
       const dt = this._lastFrameTime !== null ? time - this._lastFrameTime : 0;
 
@@ -1194,7 +1196,10 @@ export class DotLottie {
         this._draw();
       }
 
-      this._animationFrameId = this._frameManager.requestAnimationFrame(this._boundAnimationLoop);
+      // Event listeners can stop or restart the loop during this frame.
+      if (this._animationFrameId === frameId) {
+        this._animationFrameId = this._frameManager.requestAnimationFrame(this._boundAnimationLoop);
+      }
     } catch (error) {
       console.error('Error in animation frame:', error);
 
