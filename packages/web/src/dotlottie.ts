@@ -1470,7 +1470,7 @@ export class DotLottie {
    * Restarts frame rendering while maintaining the current playback state. Dispatches 'unfreeze' event.
    */
   public unfreeze(): void {
-    if (this._animationFrameId !== null) return;
+    if (!this._isFrozen) return;
 
     this._isFrozen = false;
 
