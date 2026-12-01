@@ -675,22 +675,30 @@ describe.each([
     expect(element.dotLottie).not.toBe(dotLottie);
   });
 
-  test('dotLottie instance is recreated when component is adopted to a new document', async () => {
+  test('recreates a single canvas and player when adopted to a new document', () => {
     const { element } = render(elementName, { src });
-
-    const dotLottie = element.dotLottie as DotLottie | DotLottieWorker;
-    const destroy = vi.spyOn(dotLottie, 'destroy');
-
-    expect(element.dotLottie).toBe(dotLottie);
-
+    const initialPlayer = element.dotLottie!;
+    const destroyInitialPlayer = vi.spyOn(initialPlayer, 'destroy');
     const iframe = document.createElement('iframe');
-
-    // move the component to a new document
     document.body.appendChild(iframe);
-    iframe.contentDocument?.body.appendChild(element);
 
-    expect(destroy).toHaveBeenCalledTimes(1);
-    expect(element.dotLottie).not.toBe(dotLottie);
+    try {
+      iframe.contentDocument!.body.appendChild(element);
+      const adoptedPlayer = element.dotLottie!;
+      const destroyAdoptedPlayer = vi.spyOn(adoptedPlayer, 'destroy');
+
+      expect(adoptedPlayer).not.toBe(initialPlayer);
+      expect(destroyInitialPlayer).toHaveBeenCalledTimes(1);
+      expect.soft(element.shadowRoot?.querySelectorAll('canvas')).toHaveLength(1);
+
+      element.remove();
+      expect(destroyAdoptedPlayer).toHaveBeenCalledTimes(1);
+      expect(element.dotLottie).toBeNull();
+      expect(element.shadowRoot?.querySelectorAll('canvas')).toHaveLength(0);
+    } finally {
+      element.remove();
+      iframe.remove();
+    }
   });
 
   test('calls stateMachineLoad and stateMachineStart when statemachineid attribute changes', async () => {

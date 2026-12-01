@@ -131,8 +131,8 @@
 	});
 
 	$effect(() => {
-		if (dotLottie && typeof marker === 'string') {
-			dotLottie.setMarker(marker);
+		if (dotLottie) {
+			dotLottie.setMarker(marker ?? '');
 		}
 	});
 
