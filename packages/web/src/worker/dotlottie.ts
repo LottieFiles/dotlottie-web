@@ -461,7 +461,7 @@ export class DotLottieWorker {
 
     let offscreen: OffscreenCanvas;
 
-    if (this._canvas instanceof HTMLCanvasElement) {
+    if (typeof HTMLCanvasElement !== 'undefined' && this._canvas instanceof HTMLCanvasElement) {
       const entry = canvasRegistry.get(this._canvas);
 
       if (entry && entry.workerId === this._workerId) {
@@ -928,7 +928,10 @@ export class DotLottieWorker {
     // worker runs after create even if its reply has not arrived yet.
 
     const canvas = this._canvas;
-    const entry = canvas instanceof HTMLCanvasElement ? canvasRegistry.get(canvas) : undefined;
+    const entry =
+      typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement
+        ? canvasRegistry.get(canvas)
+        : undefined;
 
     this._retire();
 
