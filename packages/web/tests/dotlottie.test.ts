@@ -1902,6 +1902,56 @@ describe.each([
       await vi.waitUntil(() => dotLottie.currentFrame > currentFrameAtFreeze);
     });
 
+    (isWorker ? test.skip : test)('freeze and unfreeze from a state machine custom event', async () => {
+      const onLoad = vi.fn();
+
+      dotLottie = new DotLottie({ canvas, src });
+      dotLottie.addEventListener('load', onLoad);
+      await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(1));
+
+      const stateMachine = {
+        initial: 'Idle',
+        states: [
+          {
+            name: 'Idle',
+            type: 'GlobalState',
+            transitions: [{ type: 'Transition', toState: 'Playing', guards: [{ type: 'Event', inputName: 'play' }] }],
+          },
+          {
+            name: 'Playing',
+            type: 'PlaybackState',
+            animation: '',
+            autoplay: true,
+            loop: true,
+            transitions: [],
+            entryActions: [{ type: 'FireCustomEvent', value: 'freeze' }],
+          },
+        ],
+        inputs: [{ type: 'Event', name: 'play' }],
+      };
+
+      expect(await dotLottie.stateMachineLoadData(JSON.stringify(stateMachine))).toBe(true);
+      expect(await dotLottie.stateMachineStart()).toBe(true);
+
+      const onCustomEvent = vi.fn(() => dotLottie.freeze());
+
+      dotLottie.addEventListener('stateMachineCustomEvent', onCustomEvent);
+      await dotLottie.stateMachineFireEvent('play');
+      await vi.waitFor(() => expect(onCustomEvent).toHaveBeenCalledTimes(1));
+      expect(dotLottie.isFrozen).toBe(true);
+
+      const frameAtFreeze = dotLottie.currentFrame;
+
+      for (let frame = 0; frame < 5; frame += 1) {
+        await new Promise<number>((resolve) => requestAnimationFrame(resolve));
+      }
+
+      expect.soft(dotLottie.currentFrame).toBe(frameAtFreeze);
+      await dotLottie.unfreeze();
+      expect(dotLottie.isFrozen).toBe(false);
+      await vi.waitUntil(() => dotLottie.currentFrame > frameAtFreeze);
+    });
+
     test('freeze while animation is frozen does nothing', async () => {
       const onUnfreeze = vi.fn();
       const onFreeze = vi.fn();
