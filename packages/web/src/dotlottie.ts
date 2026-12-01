@@ -982,6 +982,7 @@ export class DotLottie {
       config.layout?.align?.[1] ?? 0.5,
     );
     this._applyAssetResolver(config.assetResolver ?? null);
+    if (config.volume !== undefined) this.setVolume(config.volume);
 
     if (config.data) {
       if (this._canvas) {
