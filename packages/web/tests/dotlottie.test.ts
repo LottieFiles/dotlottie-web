@@ -3243,6 +3243,26 @@ describe.each([
     expect(dotLottie.isFrozen).toBe(true);
   });
 
+  test('keeps a manual freeze across freezeOnOffscreen with setRenderConfig partial updates', async () => {
+    dotLottie = new DotLottie({
+      canvas,
+      src: jsonSrc,
+      autoplay: true,
+      loop: true,
+      renderConfig: { freezeOnOffscreen: false },
+    });
+
+    await vi.waitFor(() => {
+      expect(dotLottie.isPlaying).toBe(true);
+    });
+
+    await dotLottie.freeze();
+    expect(dotLottie.isFrozen).toBe(true);
+
+    await dotLottie.setRenderConfig({ autoResize: false });
+    expect(dotLottie.isFrozen).toBe(true);
+  });
+
   // setRenderConfig() before load observes the canvas early, so the observer's only "not visible" entry arrives
   // before the animation loop starts and freeze() ignores it. The load-time viewport check is then the only guard,
   // which is what these tests exercise (DotLottieReact always calls setRenderConfig() on mount).
