@@ -77,6 +77,14 @@ export const useDotLottie = (config: DotLottieConfig): UseDotLottieReturn => {
         canvas,
       });
 
+      dotLottieInstance.addEventListener('load', () => {
+        const themeData = config.themeData;
+
+        if (themeData && !config.themeId) {
+          dotLottieInstance.setThemeData(themeData);
+        }
+      });
+
       setDotLottie(dotLottieInstance);
 
       canvas.addEventListener('mouseenter', hoverHandler);
