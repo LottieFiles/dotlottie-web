@@ -110,3 +110,18 @@ describe('DotLottieVue useFrameInterpolation', () => {
     expect(instance().useFrameInterpolation).toBe(true);
   });
 });
+
+describe('DotLottieVue speed', () => {
+  test('resets playback speed when the speed prop is removed', async () => {
+    const props = reactive<{ src: string; speed?: number }>({ src: lottieSrc, speed: 2 });
+    const { instance } = mount(props);
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+    expect(instance().speed).toBe(2);
+
+    delete props.speed;
+    await nextTick();
+
+    expect(instance().speed).toBe(1);
+  });
+});
