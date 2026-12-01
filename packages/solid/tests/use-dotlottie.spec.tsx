@@ -7,6 +7,7 @@ vi.mock('@lottiefiles/dotlottie-web', () => ({
   DotLottie: class {
     isLoaded = true;
     setSegment = vi.fn();
+    setMarker = vi.fn();
     resetSegment = vi.fn();
     destroy = vi.fn();
     setThemeData = vi.fn();
@@ -42,6 +43,34 @@ it('resets the segment when the segment prop is cleared', () => {
 
     setSegment(undefined);
     expect(resetSegment).toHaveBeenCalledTimes(1);
+  } finally {
+    dispose();
+  }
+});
+
+it('clears the active marker when the marker prop is removed', () => {
+  const { dispose, dotLottie, setMarker } = createRoot((dispose) => {
+    const [marker, setMarker] = createSignal<Config['marker']>();
+    const { dotLottie, setCanvasRef } = useDotLottie({
+      get marker() {
+        return marker();
+      },
+    });
+
+    setCanvasRef({ addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as HTMLCanvasElement);
+
+    return { dispose, dotLottie, setMarker };
+  });
+
+  try {
+    const player = dotLottie();
+    if (!player) throw new Error('expected a player instance');
+
+    setMarker('Marker_3');
+    expect(player.setMarker).toHaveBeenLastCalledWith('Marker_3');
+
+    setMarker(undefined);
+    expect(player.setMarker).toHaveBeenLastCalledWith('');
   } finally {
     dispose();
   }
