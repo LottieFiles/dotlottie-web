@@ -2023,6 +2023,7 @@ export class DotLottie {
    * The WASM renderer can only decode embedded images, so `http(s)://` URLs are fetched
    * and inlined as a `data:` URI before being handed to the core. `data:` URIs and
    * package-relative file names are passed through unchanged.
+   * A newer animation load or destroy supersedes a fetch that is still pending.
    * @param slotId - The image slot ID to set
    * @param src - The image source: a `data:` URI, an `http(s)://` URL, or a package `i/` file name
    * @returns true if successful
@@ -2030,9 +2031,11 @@ export class DotLottie {
   public async setImageSlot(slotId: string, src: string): Promise<boolean> {
     if (this._dotLottieCore === null) return false;
 
+    const loadGeneration = this._loadGeneration;
     const resolvedSrc = await resolveImageSlotSrc(src);
 
-    if (this._dotLottieCore === null) return false;
+    // load() replaces the animation without dropping the core, so a null check is not enough.
+    if (this._dotLottieCore === null || loadGeneration !== this._loadGeneration) return false;
 
     const result = this._dotLottieCore.set_image_slot(slotId, resolvedSrc);
 
