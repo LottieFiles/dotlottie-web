@@ -99,6 +99,27 @@ describe('DotLottieVue themeData', () => {
   });
 });
 
+describe('DotLottieVue marker', () => {
+  test('restores the full frame range when the marker prop is cleared', async () => {
+    const props = reactive<{ src: string; marker?: string }>({ src: dotLottieSrc, marker: 'Marker_3' });
+    const { instance } = mount(props);
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+
+    const player = instance();
+    const fullRange = [0, player.totalFrames - 1];
+
+    expect(player.marker).toBe('Marker_3');
+    expect(player.segment).not.toEqual(fullRange);
+
+    props.marker = undefined;
+    await nextTick();
+
+    expect(player.marker).toBe('');
+    expect(player.segment).toEqual(fullRange);
+  });
+});
+
 describe('DotLottieVue useFrameInterpolation', () => {
   test('keeps the core default (true) when the prop is omitted', async () => {
     const { instance } = mount({ src: lottieSrc });
@@ -108,5 +129,20 @@ describe('DotLottieVue useFrameInterpolation', () => {
     });
 
     expect(instance().useFrameInterpolation).toBe(true);
+  });
+});
+
+describe('DotLottieVue speed', () => {
+  test('resets playback speed when the speed prop is removed', async () => {
+    const props = reactive<{ src: string; speed?: number }>({ src: lottieSrc, speed: 2 });
+    const { instance } = mount(props);
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+    expect(instance().speed).toBe(2);
+
+    delete props.speed;
+    await nextTick();
+
+    expect(instance().speed).toBe(1);
   });
 });
