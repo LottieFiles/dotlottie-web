@@ -82,6 +82,12 @@ export const useDotLottie = (config: DotLottieConfig): UseDotLottieReturn => {
         if (typeof config.speed === 'number') {
           dotLottieInstance.setSpeed(config.speed);
         }
+
+        const themeData = config.themeData;
+
+        if (themeData && !config.themeId) {
+          dotLottieInstance.setThemeData(themeData);
+        }
       });
 
       setDotLottie(dotLottieInstance);
@@ -207,6 +213,27 @@ export const useDotLottie = (config: DotLottieConfig): UseDotLottieReturn => {
       dotLottieInstance.setBackgroundColor(config.backgroundColor);
     }
   });
+  // layout
+  createEffect(() => {
+    const dotLottieInstance = dotLottie();
+
+    if (!dotLottieInstance) return;
+
+    const layout = config.layout ?? {};
+
+    if (dotLottieInstance.isReady) {
+      dotLottieInstance.setLayout(layout);
+      return;
+    }
+
+    const applyLayout = (): void => {
+      dotLottieInstance.removeEventListener('ready', applyLayout);
+      dotLottieInstance.setLayout(layout);
+    };
+
+    dotLottieInstance.addEventListener('ready', applyLayout);
+    onCleanup(() => dotLottieInstance.removeEventListener('ready', applyLayout));
+  });
   // render config
   createEffect(() => {
     const dotLottieInstance = dotLottie();
@@ -259,9 +286,7 @@ export const useDotLottie = (config: DotLottieConfig): UseDotLottieReturn => {
 
     if (!dotLottieInstance) return;
 
-    if (typeof config.marker === 'string') {
-      dotLottieInstance.setMarker(config.marker);
-    }
+    dotLottieInstance.setMarker(config.marker ?? '');
   });
 
   // animationId reactivity
