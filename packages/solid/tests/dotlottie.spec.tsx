@@ -12,6 +12,7 @@ vi.mock('@lottiefiles/dotlottie-web', () => ({
     load = load;
     destroy = vi.fn();
     resetSegment = vi.fn();
+    setMarker = vi.fn();
     stateMachineSetConfig = vi.fn();
   },
 }));
