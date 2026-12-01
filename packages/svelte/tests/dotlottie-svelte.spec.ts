@@ -760,6 +760,47 @@ describe('DotLottieSvelte', () => {
     });
   });
 
+  test('applies the latest stateMachineId after a pending animation load', async () => {
+    const src = new URL('pending-sm.lottie', smSrc).href;
+    const response = await fetch(smSrc);
+    const pending = Promise.withResolvers<Response>();
+    const originalFetch = globalThis.fetch;
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((input, init) =>
+        input === src ? pending.promise.then((result) => result.clone()) : originalFetch(input, init),
+      );
+    const dotLottieRefCallback = vi.fn<(player: DotLottie) => void>();
+
+    try {
+      const { rerender } = render(DotLottieSvelte, { src, dotLottieRefCallback });
+      await vi.waitFor(() => {
+        expect(dotLottieRefCallback).toHaveBeenCalledTimes(1);
+        expect(fetchSpy).toHaveBeenCalledWith(src, expect.anything());
+      });
+      const dotLottie = dotLottieRefCallback.mock.calls[0][0];
+      const onLoad = vi.fn();
+      dotLottie.addEventListener('load', onLoad);
+      const stateMachineLoad = vi.spyOn(dotLottie, 'stateMachineLoad').mockReturnValue(true);
+      const stateMachineStart = vi.spyOn(dotLottie, 'stateMachineStart');
+
+      await rerender({ src, stateMachineId: 'superseded', dotLottieRefCallback });
+      await rerender({ src, stateMachineId: 'testSM', dotLottieRefCallback });
+      expect(dotLottie.isLoaded).toBe(false);
+      expect(stateMachineLoad).not.toHaveBeenCalled();
+
+      pending.resolve(response);
+      await vi.waitFor(() => {
+        expect(onLoad).toHaveBeenCalledTimes(1);
+        expect(stateMachineLoad).toHaveBeenCalledExactlyOnceWith('testSM');
+        expect(stateMachineStart).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      pending.resolve(response);
+      fetchSpy.mockRestore();
+    }
+  });
+
   test('calls stateMachineSetConfig when stateMachineConfig prop changes', async () => {
     const dotLottieRefCallback = vi.fn();
 
