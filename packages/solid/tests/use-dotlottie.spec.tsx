@@ -6,7 +6,10 @@ import { useDotLottie } from '../src/use-dotlottie';
 vi.mock('@lottiefiles/dotlottie-web', () => ({
   DotLottie: class extends EventTarget {
     isLoaded = false;
+    isReady = false;
+    setLayout = vi.fn();
     setSegment = vi.fn();
+    setMarker = vi.fn();
     resetSegment = vi.fn();
     destroy = vi.fn();
     setThemeData = vi.fn();
@@ -43,6 +46,92 @@ it('resets the segment when the segment prop is cleared', () => {
 
     setSegment(undefined);
     expect(resetSegment).toHaveBeenCalledTimes(1);
+  } finally {
+    dispose();
+  }
+});
+
+it('clears the active marker when the marker prop is removed', () => {
+  const { dispose, dotLottie, setMarker } = createRoot((dispose) => {
+    const [marker, setMarker] = createSignal<Config['marker']>();
+    const { dotLottie, setCanvasRef } = useDotLottie({
+      get marker() {
+        return marker();
+      },
+    });
+
+    setCanvasRef({ addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as HTMLCanvasElement);
+
+    return { dispose, dotLottie, setMarker };
+  });
+
+  try {
+    const player = dotLottie();
+    if (!player) throw new Error('expected a player instance');
+
+    setMarker('Marker_3');
+    expect(player.setMarker).toHaveBeenLastCalledWith('Marker_3');
+
+    setMarker(undefined);
+    expect(player.setMarker).toHaveBeenLastCalledWith('');
+  } finally {
+    dispose();
+  }
+});
+
+function mountWithLayout() {
+  return createRoot((dispose) => {
+    const [layout, setLayout] = createSignal<Config['layout']>();
+    const { dotLottie, setCanvasRef } = useDotLottie({
+      get layout() {
+        return layout();
+      },
+    });
+
+    setCanvasRef({ addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as HTMLCanvasElement);
+
+    return { dispose, dotLottie, setLayout };
+  });
+}
+
+it('updates the layout after mount and restores defaults when cleared', () => {
+  const { dispose, dotLottie, setLayout } = mountWithLayout();
+
+  try {
+    const player = dotLottie();
+    if (!(player instanceof EventTarget)) throw new Error('expected a player instance');
+
+    Object.assign(player, { isReady: true });
+    player.dispatchEvent(new Event('ready'));
+    vi.mocked(player.setLayout).mockClear();
+
+    const layout = { fit: 'cover', align: [0, 1] } satisfies Config['layout'];
+    setLayout(layout);
+    expect(player.setLayout).toHaveBeenNthCalledWith(1, layout);
+
+    setLayout(undefined);
+    expect(player.setLayout).toHaveBeenNthCalledWith(2, {});
+  } finally {
+    dispose();
+  }
+});
+
+it('applies only the latest layout when the player becomes ready', () => {
+  const { dispose, dotLottie, setLayout } = mountWithLayout();
+
+  try {
+    const player = dotLottie();
+    if (!(player instanceof EventTarget)) throw new Error('expected a player instance');
+
+    const layout = { fit: 'cover', align: [1, 0] } satisfies Config['layout'];
+    setLayout({ fit: 'contain' });
+    setLayout(layout);
+    expect(player.setLayout).not.toHaveBeenCalled();
+
+    Object.assign(player, { isReady: true });
+    player.dispatchEvent(new Event('ready'));
+
+    expect(player.setLayout).toHaveBeenCalledExactlyOnceWith(layout);
   } finally {
     dispose();
   }

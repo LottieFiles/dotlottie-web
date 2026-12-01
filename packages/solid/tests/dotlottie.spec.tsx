@@ -7,9 +7,12 @@ const { load } = vi.hoisted(() => ({ load: vi.fn() }));
 
 vi.mock('@lottiefiles/dotlottie-web', () => ({
   DotLottie: class extends EventTarget {
+    isReady = false;
+    setLayout = vi.fn();
     load = load;
     destroy = vi.fn();
     resetSegment = vi.fn();
+    setMarker = vi.fn();
     stateMachineSetConfig = vi.fn();
   },
 }));
