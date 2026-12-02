@@ -130,6 +130,12 @@ export class DotLottie {
 
   private _srcFetchAbort: AbortController | null = null;
 
+  // Constructor prefetch that a queued load for the same src may take over.
+  private _reusablePrefetch: { abort: AbortController; promise: Promise<string | ArrayBuffer>; src: string } | null =
+    null;
+
+  private _initialSrc: string | null = null;
+
   private _loadGeneration = 0;
 
   protected _context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null;
@@ -219,6 +225,7 @@ export class DotLottie {
       srcPrefetch = this._fetchData(config.src, this._srcFetchAbort.signal);
       // Errors surface via _loadFromSrc after 'ready'; this only avoids an unhandled rejection.
       srcPrefetch.catch(() => {});
+      this._initialSrc = config.src;
     }
 
     this._initWasm()
@@ -270,6 +277,19 @@ export class DotLottie {
 
         if (queuedLoad?.data || queuedLoad?.src) {
           this._queuedLoad = null;
+
+          // Same src as the constructor: keep the prefetch running alongside wasm init.
+          if (
+            srcPrefetch &&
+            this._srcFetchAbort &&
+            !this._srcFetchAbort.signal.aborted &&
+            !queuedLoad.data &&
+            config.src &&
+            queuedLoad.src === config.src
+          ) {
+            this._reusablePrefetch = { abort: this._srcFetchAbort, promise: srcPrefetch, src: config.src };
+          }
+
           this.load(queuedLoad);
 
           return;
@@ -681,13 +701,13 @@ export class DotLottie {
     }
   }
 
-  private _invalidateAnimationLoad(): void {
+  private _invalidateAnimationLoad(keepFetch: AbortController | null = null): void {
     const previousFetch = this._srcFetchAbort;
 
     this._loadGeneration += 1;
     this._pendingLoad = null;
-    this._srcFetchAbort = null;
-    previousFetch?.abort();
+    this._srcFetchAbort = keepFetch;
+    if (previousFetch !== keepFetch) previousFetch?.abort();
   }
 
   private _loadFromSrc(src: string, prefetched?: Promise<string | ArrayBuffer> | null): void {
@@ -962,7 +982,8 @@ export class DotLottie {
         // Newest replacement wins. Abort the constructor fetch so it cannot
         // commit the original animation after this returns.
         this._queuedLoad = config;
-        this._srcFetchAbort?.abort();
+        // Keep the constructor fetch when the replacement asks for the same src.
+        if (config.data || config.src !== this._initialSrc) this._srcFetchAbort?.abort();
       }
 
       return;
@@ -970,7 +991,12 @@ export class DotLottie {
 
     this._queuedLoad = null;
 
-    if (config.data || config.src) this._invalidateAnimationLoad();
+    const reusable = this._reusablePrefetch;
+
+    this._reusablePrefetch = null;
+    const reuse = reusable && !config.data && config.src === reusable.src ? reusable : null;
+
+    if (config.data || config.src) this._invalidateAnimationLoad(reuse?.abort ?? null);
 
     this._stopAnimationLoop();
 
@@ -1015,9 +1041,9 @@ export class DotLottie {
       }
     } else if (config.src) {
       if (this._canvas) {
-        this._loadFromSrc(config.src);
+        this._loadFromSrc(config.src, reuse?.promise);
       } else {
-        this._pendingLoad = { src: config.src };
+        this._pendingLoad = { src: config.src, dataPromise: reuse?.promise ?? null };
       }
     }
 
@@ -1447,6 +1473,7 @@ export class DotLottie {
    */
   public destroy(): void {
     this._queuedLoad = null;
+    this._reusablePrefetch = null;
     this._invalidateAnimationLoad();
     this._stopAnimationLoop();
 

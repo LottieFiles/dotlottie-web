@@ -898,6 +898,31 @@ describe.each([
       20000,
     );
 
+    // Wrappers call load() at mount with the src the constructor already prefetches.
+    (isWorker ? test.skip : test)(
+      'load() before ready with the constructor src keeps the prefetch',
+      async () => {
+        const fetchSpy = vi.spyOn(window, 'fetch');
+
+        fetchSpy.mockClear();
+
+        const onLoad = vi.fn();
+
+        dotLottie = new DotLottie({ canvas, src });
+        dotLottie.addEventListener('load', onLoad);
+        dotLottie.load({ src });
+
+        await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(1), { timeout: 15000 });
+
+        const calls = fetchSpy.mock.calls.filter(([input]) => input === src);
+
+        expect(calls).toHaveLength(1);
+        expect((calls[0]?.[1] as RequestInit | undefined)?.signal?.aborted).toBe(false);
+        expect(dotLottie.manifest).not.toBeNull();
+      },
+      20000,
+    );
+
     test('loads lottie json file', async () => {
       const onLoad = vi.fn();
 
