@@ -575,7 +575,7 @@ describe('DotLottieSvelte', () => {
     rerender({ src: dotLottieSrc, autoplay: true, renderConfig: undefined, dotLottieRefCallback });
 
     await vi.waitFor(() => {
-      expect(setRenderConfig).toHaveBeenCalledWith({});
+      expect(setRenderConfig).toHaveBeenCalledWith({ freezeOnOffscreen: true });
     });
 
     expect(dotLottie?.renderConfig).toEqual(defaultRenderConfig);

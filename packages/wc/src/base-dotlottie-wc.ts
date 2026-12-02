@@ -164,7 +164,7 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
 
   public set renderConfig(value: Config['renderConfig']) {
     this._renderConfig = value;
-    this.dotLottie?.setRenderConfig(value ?? {});
+    this.dotLottie?.setRenderConfig({ freezeOnOffscreen: true, ...value });
   }
 
   @property({

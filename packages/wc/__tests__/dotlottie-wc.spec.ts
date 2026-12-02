@@ -595,7 +595,7 @@ describe.each([
     rerender({ renderconfig: JSON.stringify({ devicePixelRatio: 0.5 }) });
 
     expect(setRenderConfig).toHaveBeenCalledTimes(1);
-    expect(setRenderConfig).toHaveBeenCalledWith({ devicePixelRatio: 0.5 });
+    expect(setRenderConfig).toHaveBeenCalledWith({ freezeOnOffscreen: true, devicePixelRatio: 0.5 });
 
     await vi.waitFor(() => {
       expect(dotLottie.renderConfig).toHaveProperty('devicePixelRatio', 0.5);
@@ -604,7 +604,7 @@ describe.each([
     rerender({});
 
     expect(setRenderConfig).toHaveBeenCalledTimes(2);
-    expect(setRenderConfig).toHaveBeenCalledWith({});
+    expect(setRenderConfig).toHaveBeenCalledWith({ freezeOnOffscreen: true });
 
     // falls back to default values
     await vi.waitFor(() => {

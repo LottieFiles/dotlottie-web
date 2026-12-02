@@ -231,7 +231,7 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentional deep comparison via JSON.stringify
   useEffect(() => {
-    dotLottieRef.current?.setRenderConfig(renderConfig ?? {});
+    dotLottieRef.current?.setRenderConfig({ freezeOnOffscreen: true, ...renderConfig });
   }, [JSON.stringify(renderConfig)]);
 
   useEffect(() => {
