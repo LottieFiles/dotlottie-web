@@ -683,6 +683,29 @@ describe('DotLottieSvelte', () => {
     );
   });
 
+  test('applies the initial layout and marker props on load', async () => {
+    const onLoad = vi.fn();
+    const dotLottieRefCallback = vi.fn((player: DotLottie) => {
+      player.addEventListener('load', onLoad);
+    });
+
+    render(DotLottieSvelte, {
+      src: dotLottieSrc,
+      layout: { align: [0, 1], fit: 'cover' },
+      marker: 'Marker_1',
+      dotLottieRefCallback,
+    });
+
+    await vi.waitFor(() => {
+      expect(onLoad).toHaveBeenCalledTimes(1);
+    });
+
+    const dotLottie = dotLottieRefCallback.mock.calls[0]?.[0];
+
+    expect(dotLottie?.layout).toEqual({ align: [0, 1], fit: 'cover' });
+    expect(dotLottie?.marker).toBe('Marker_1');
+  });
+
   test('calls dotLottie.setLayout when layout prop changes', async () => {
     const onLoad = vi.fn();
     const dotLottieRefCallback = vi.fn();
