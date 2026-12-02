@@ -12,9 +12,20 @@ vi.mock('@lottiefiles/dotlottie-web', () => ({
     setMarker = vi.fn();
     resetSegment = vi.fn();
     destroy = vi.fn();
+    renderConfig: { freezeOnOffscreen?: boolean; devicePixelRatio?: number } = { freezeOnOffscreen: true };
     setThemeData = vi.fn();
     stateMachineStop = vi.fn();
     stateMachineSetConfig = vi.fn();
+    // Same contract as the player: an omitted freezeOnOffscreen keeps the current value.
+    setRenderConfig(config: { freezeOnOffscreen?: boolean; devicePixelRatio?: number }): void {
+      const previous = this.renderConfig.freezeOnOffscreen ?? true;
+
+      this.renderConfig = {
+        ...this.renderConfig,
+        ...config,
+        freezeOnOffscreen: config.freezeOnOffscreen ?? previous,
+      };
+    }
   },
 }));
 
@@ -168,6 +179,36 @@ it('applies the current custom theme on initial load and after a reload', () => 
     vi.mocked(player.setThemeData).mockClear();
     loadEvents.dispatchEvent(new Event('load'));
     expect(player.setThemeData).toHaveBeenCalledExactlyOnceWith(updatedTheme);
+  } finally {
+    dispose();
+  }
+});
+
+it('restores freezeOnOffscreen when a later renderConfig omits it', () => {
+  const [renderConfig, setRenderConfig] = createSignal<Config['renderConfig']>({ freezeOnOffscreen: false });
+  const { dispose, dotLottie } = createRoot((dispose) => {
+    const player = useDotLottie({
+      get renderConfig() {
+        return renderConfig();
+      },
+    });
+
+    player.setCanvasRef({ addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as HTMLCanvasElement);
+
+    return { dispose, dotLottie: player.dotLottie };
+  });
+
+  try {
+    const player = dotLottie();
+
+    if (!player) throw new Error('expected a player instance');
+
+    expect(player.renderConfig.freezeOnOffscreen).toBe(false);
+
+    setRenderConfig({ devicePixelRatio: 0.5 });
+
+    expect(player.renderConfig.freezeOnOffscreen).toBe(true);
+    expect(player.renderConfig.devicePixelRatio).toBe(0.5);
   } finally {
     dispose();
   }

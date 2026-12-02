@@ -261,7 +261,7 @@ export const DotLottieVue = defineComponent({
       () => renderConfig?.value,
       (newVal) => {
         if (dotLottie && typeof newVal !== 'undefined') {
-          dotLottie.setRenderConfig(newVal);
+          dotLottie.setRenderConfig({ freezeOnOffscreen: true, ...newVal });
         }
       },
       { deep: true },

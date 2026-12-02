@@ -592,13 +592,14 @@ describe.each([
 
     const originalRenderConfig = dotLottie.renderConfig;
 
-    rerender({ renderconfig: JSON.stringify({ devicePixelRatio: 0.5 }) });
+    rerender({ renderconfig: JSON.stringify({ devicePixelRatio: 0.5, freezeOnOffscreen: false }) });
 
     expect(setRenderConfig).toHaveBeenCalledTimes(1);
-    expect(setRenderConfig).toHaveBeenCalledWith({ freezeOnOffscreen: true, devicePixelRatio: 0.5 });
+    expect(setRenderConfig).toHaveBeenCalledWith({ devicePixelRatio: 0.5, freezeOnOffscreen: false });
 
     await vi.waitFor(() => {
       expect(dotLottie.renderConfig).toHaveProperty('devicePixelRatio', 0.5);
+      expect(dotLottie.renderConfig.freezeOnOffscreen).toBe(false);
     });
 
     rerender({});
