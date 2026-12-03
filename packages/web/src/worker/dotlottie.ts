@@ -25,11 +25,16 @@ import { getDefaultDPR, getPointerPosition, handleOpenUrl, isElementInViewport, 
 import type { MethodParamsMap, MethodResultMap, RpcRequest, RpcResponse } from './types';
 import { WorkerManager } from './worker-manager';
 
+// Dedicated workers have no HTMLCanvasElement global.
+function isHTMLCanvas(canvas: unknown): canvas is HTMLCanvasElement {
+  return typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement;
+}
+
 function getCanvasSize(
   canvas: HTMLCanvasElement | OffscreenCanvas,
   devicePixelRatio: number,
 ): { height: number; width: number } {
-  if (typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement) {
+  if (isHTMLCanvas(canvas)) {
     const { height: clientHeight, width: clientWidth } = canvas.getBoundingClientRect();
 
     if (clientHeight !== 0 && clientWidth !== 0) {
@@ -83,7 +88,15 @@ export interface DotLottieInstanceState {
 let workerManagerSingleton: WorkerManager | null = null;
 
 function workerManager(): WorkerManager {
-  workerManagerSingleton ??= new WorkerManager();
+  workerManagerSingleton ??= new WorkerManager((worker) => {
+    if (workerWasmUrl) {
+      worker.postMessage(createRpcRequest('setWasmUrl', { url: workerWasmUrl }));
+    }
+
+    workerFonts?.forEach((fontSource, fontName) => {
+      worker.postMessage(createRpcRequest('registerFont', { fontName, fontSource }));
+    });
+  });
 
   return workerManagerSingleton;
 }
@@ -97,6 +110,7 @@ function createRpcRequest<T extends keyof MethodParamsMap>(method: T, params: Me
 }
 
 let workerWasmUrl = '';
+let workerFonts: Map<string, string | ArrayBuffer | Uint8Array> | undefined;
 
 const canvasRegistry = new Map<HTMLCanvasElement, CanvasRegistryEntry>();
 
@@ -186,7 +200,7 @@ export class DotLottieWorker {
 
   private _created: boolean = false;
 
-  private _creating: boolean = false;
+  private _creating: Promise<void> | null = null;
 
   private _retired: boolean = false;
 
@@ -213,10 +227,9 @@ export class DotLottieWorker {
    */
   public constructor(config: Config & { workerId?: string }) {
     if (config.canvas) {
-      const isHTMLCanvas = typeof HTMLCanvasElement !== 'undefined' && config.canvas instanceof HTMLCanvasElement;
       const isOffscreenCanvas = typeof OffscreenCanvas !== 'undefined' && config.canvas instanceof OffscreenCanvas;
 
-      if (!isHTMLCanvas && !isOffscreenCanvas) {
+      if (!isHTMLCanvas(config.canvas) && !isOffscreenCanvas) {
         throw new Error('Worker-based DotLottie requires HTMLCanvasElement or OffscreenCanvas');
       }
     }
@@ -230,10 +243,6 @@ export class DotLottieWorker {
     this._worker = workerManager().getWorker(this._workerId);
 
     workerManager().assignAnimationToWorker(this._id, this._workerId);
-
-    if (workerWasmUrl) {
-      this._sendMessage('setWasmUrl', { url: workerWasmUrl });
-    }
 
     const fullConfig = {
       ...config,
@@ -454,14 +463,24 @@ export class DotLottieWorker {
     }
   }
 
-  private async _create(config: Config): Promise<void> {
+  private _create(config: Config): Promise<void> {
+    const creating = this._createInstance(config).finally(() => {
+      if (this._creating === creating) this._creating = null;
+    });
+
+    this._creating = creating;
+
+    return creating;
+  }
+
+  private async _createInstance(config: Config): Promise<void> {
     if (!this._canvas) {
       return;
     }
 
     let offscreen: OffscreenCanvas;
 
-    if (this._canvas instanceof HTMLCanvasElement) {
+    if (isHTMLCanvas(this._canvas)) {
       const entry = canvasRegistry.get(this._canvas);
 
       if (entry && entry.workerId === this._workerId) {
@@ -484,7 +503,6 @@ export class DotLottieWorker {
       offscreen = this._canvas;
     }
 
-    this._creating = true;
     const { instanceId } = await this._sendMessage(
       'create',
       {
@@ -496,9 +514,7 @@ export class DotLottieWorker {
         ...getCanvasSize(this._canvas, config.renderConfig?.devicePixelRatio || getDefaultDPR()),
       },
       [offscreen],
-    ).finally(() => {
-      this._creating = false;
-    });
+    );
 
     if (instanceId !== this._id) {
       throw new Error('Instance ID mismatch');
@@ -629,10 +645,9 @@ export class DotLottieWorker {
    * @throws Error if trying to change canvas after instance is already created
    */
   public async setCanvas(canvas: HTMLCanvasElement | OffscreenCanvas): Promise<void> {
-    const isHTMLCanvas = typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement;
     const isOffscreenCanvas = typeof OffscreenCanvas !== 'undefined' && canvas instanceof OffscreenCanvas;
 
-    if (!isHTMLCanvas && !isOffscreenCanvas) {
+    if (!isHTMLCanvas(canvas) && !isOffscreenCanvas) {
       throw new Error('Worker-based DotLottie requires HTMLCanvasElement or OffscreenCanvas');
     }
 
@@ -797,6 +812,7 @@ export class DotLottieWorker {
     if (!this._created) return;
 
     const { devicePixelRatio, freezeOnOffscreen, quality, ...restConfig } = renderConfig;
+    const wasFreezingOffscreen = this._dotLottieInstanceState.renderConfig.freezeOnOffscreen ?? true;
 
     await this._sendMessage('setRenderConfig', {
       instanceId: this._id,
@@ -805,7 +821,7 @@ export class DotLottieWorker {
         ...restConfig,
         // devicePixelRatio is a special case, it should be set to the default value if it's not provided
         devicePixelRatio: devicePixelRatio || getDefaultDPR(),
-        freezeOnOffscreen: freezeOnOffscreen ?? true,
+        freezeOnOffscreen: freezeOnOffscreen ?? this._dotLottieInstanceState.renderConfig.freezeOnOffscreen ?? true,
         ...(quality !== undefined && { quality }),
       },
     });
@@ -828,9 +844,9 @@ export class DotLottieWorker {
         }
       } else {
         OffscreenObserver.unobserve(this._canvas);
-        // If the animation was previously frozen, we need to unfreeze it now
-        // to ensure it resumes rendering when the canvas is back onscreen.
-        if (this._dotLottieInstanceState.isFrozen) {
+        // If offscreen freezing is being disabled, unfreeze to resume rendering.
+        // Otherwise leave a manual freeze() untouched.
+        if (wasFreezingOffscreen && this._dotLottieInstanceState.isFrozen) {
           await this.unfreeze();
         }
       }
@@ -861,6 +877,10 @@ export class DotLottieWorker {
    * @returns Promise that resolves when animation has been loaded
    */
   public async load(config: Omit<Config, 'canvas'>): Promise<void> {
+    if (!this._created && this._creating) await this._creating;
+
+    if (this._retired) return;
+
     if (!this._created) {
       if (this._pendingConfig) {
         this._pendingConfig = {
@@ -928,7 +948,7 @@ export class DotLottieWorker {
     // worker runs after create even if its reply has not arrived yet.
 
     const canvas = this._canvas;
-    const entry = canvas instanceof HTMLCanvasElement ? canvasRegistry.get(canvas) : undefined;
+    const entry = isHTMLCanvas(canvas) ? canvasRegistry.get(canvas) : undefined;
 
     this._retire();
 
@@ -1195,7 +1215,7 @@ export class DotLottieWorker {
 
     workerWasmUrl = resolveUrl(url);
 
-    // The constructor only forwards this to workers created after the call.
+    // New workers receive the current URL during initialization.
     workerManager().broadcastMessage(createRpcRequest('setWasmUrl', { url: workerWasmUrl }));
   }
 
@@ -1225,17 +1245,19 @@ export class DotLottieWorker {
   /**
    * @experimental
    *
-   * Register a custom font for use in animations in worker contexts
+   * Register a custom font for use in animations in current and future worker contexts.
    * @param fontName - The name of the font to register
    * @param fontSource - Either a URL string to fetch the font, or ArrayBuffer/Uint8Array of font data
-   * @returns Promise<boolean> - true if registration message was sent successfully
+   * @returns Promise<boolean> - true if the registration was saved and sent to any existing workers
    */
   public static async registerFont(fontName: string, fontSource: string | ArrayBuffer | Uint8Array): Promise<boolean> {
     try {
-      workerManager().broadcastMessage(createRpcRequest('registerFont', { fontName, fontSource }));
+      const savedSource = structuredClone(fontSource);
 
-      // Note: we can't easily wait for responses from all workers in a broadcast,
-      // so we return true if the broadcast was sent successfully
+      workerManager().broadcastMessage(createRpcRequest('registerFont', { fontName, fontSource }));
+      (workerFonts ??= new Map()).set(fontName, savedSource);
+
+      // Broadcast replies do not report whether individual workers registered the font.
       return true;
     } catch (error) {
       console.error(`Error broadcasting registerFont for "${fontName}":`, error);

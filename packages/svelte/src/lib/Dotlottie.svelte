@@ -54,6 +54,7 @@
 
 	let canvas: HTMLCanvasElement;
 	let dotLottie: DotLottie | undefined = $state(undefined);
+	let initialStateMachineId: Config['stateMachineId'];
 	let prevSrc: Config['src'];
 	let prevData: Config['data'];
 
@@ -64,6 +65,7 @@
 		const currentCanvas = canvas;
 		if (!currentCanvas) return;
 
+		initialStateMachineId = untrack(() => stateMachineId);
 		const instance = new DotLottie(
 			untrack(() => ({
 				canvas: currentCanvas,
@@ -76,12 +78,14 @@
 				data,
 				renderConfig,
 				segment,
+				marker,
+				layout,
 				useFrameInterpolation,
 				backgroundColor,
 				mode,
 				animationId,
 				themeId,
-				stateMachineId,
+				stateMachineId: initialStateMachineId,
 				stateMachineConfig,
 				assetResolver
 			}))
@@ -202,7 +206,7 @@
 
 	$effect(() => {
 		if (dotLottie) {
-			dotLottie.setRenderConfig(renderConfig ?? {});
+			dotLottie.setRenderConfig({ freezeOnOffscreen: true, ...renderConfig });
 		}
 	});
 
@@ -290,16 +294,36 @@
 
 	$effect(() => {
 		const currentStateMachineId = stateMachineId;
-		if (dotLottie && dotLottie.isLoaded) {
+		const instance = dotLottie;
+		if (!instance) return;
+
+		const applyStateMachine = () => {
 			if (typeof currentStateMachineId === 'string' && currentStateMachineId) {
-				const smLoaded = dotLottie.stateMachineLoad(currentStateMachineId);
+				const smLoaded = instance.stateMachineLoad(currentStateMachineId);
 				if (smLoaded) {
-					dotLottie.stateMachineStart();
+					instance.stateMachineStart();
 				}
 			} else {
-				dotLottie.stateMachineStop();
+				instance.stateMachineStop();
 			}
+		};
+
+		if (instance.isLoaded) {
+			applyStateMachine();
+			return;
 		}
+
+		// The player already applies the constructor's state machine on load.
+		if (currentStateMachineId === initialStateMachineId) return;
+
+		const onLoad = () => {
+			if (!instance.isLoaded) return;
+			instance.removeEventListener('load', onLoad);
+			applyStateMachine();
+		};
+		instance.addEventListener('load', onLoad);
+
+		return () => instance.removeEventListener('load', onLoad);
 	});
 
 	$effect(() => {
