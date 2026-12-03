@@ -55,6 +55,7 @@
 	let canvas: HTMLCanvasElement;
 	let dotLottie: DotLottie | undefined = $state(undefined);
 	let isReady = $state(false);
+	let initialStateMachineId: Config['stateMachineId'];
 	let prevSrc: Config['src'];
 	let prevData: Config['data'];
 
@@ -65,6 +66,7 @@
 		const currentCanvas = canvas;
 		if (!currentCanvas) return;
 
+		initialStateMachineId = untrack(() => stateMachineId);
 		const instance = new DotLottie(
 			untrack(() => ({
 				canvas: currentCanvas,
@@ -77,12 +79,14 @@
 				data,
 				renderConfig,
 				segment,
+				marker,
+				layout,
 				useFrameInterpolation,
 				backgroundColor,
 				mode,
 				animationId,
 				themeId,
-				stateMachineId,
+				stateMachineId: initialStateMachineId,
 				stateMachineConfig,
 				assetResolver
 			}))
@@ -141,8 +145,8 @@
 	});
 
 	$effect(() => {
-		if (dotLottie && typeof marker === 'string') {
-			dotLottie.setMarker(marker);
+		if (dotLottie) {
+			dotLottie.setMarker(marker ?? '');
 		}
 	});
 
@@ -212,7 +216,7 @@
 
 	$effect(() => {
 		if (dotLottie) {
-			dotLottie.setRenderConfig(renderConfig ?? {});
+			dotLottie.setRenderConfig({ freezeOnOffscreen: true, ...renderConfig });
 		}
 	});
 
@@ -294,23 +298,57 @@
 
 	$effect(() => {
 		const currentThemeData = themeData;
-		if (dotLottie) {
-			dotLottie.setThemeData(currentThemeData);
-		}
+		const instance = dotLottie;
+		if (!instance) return;
+
+		instance.setThemeData(currentThemeData);
+
+		// The core clears custom theme data on every load, so reapply it once loaded.
+		const applyThemeData = () => {
+			if (currentThemeData && !untrack(() => themeId)) {
+				instance.setThemeData(currentThemeData);
+			}
+		};
+
+		instance.addEventListener('load', applyThemeData);
+
+		return () => {
+			instance.removeEventListener('load', applyThemeData);
+		};
 	});
 
 	$effect(() => {
 		const currentStateMachineId = stateMachineId;
-		if (dotLottie && dotLottie.isLoaded) {
+		const instance = dotLottie;
+		if (!instance) return;
+
+		const applyStateMachine = () => {
 			if (typeof currentStateMachineId === 'string' && currentStateMachineId) {
-				const smLoaded = dotLottie.stateMachineLoad(currentStateMachineId);
+				const smLoaded = instance.stateMachineLoad(currentStateMachineId);
 				if (smLoaded) {
-					dotLottie.stateMachineStart();
+					instance.stateMachineStart();
 				}
 			} else {
-				dotLottie.stateMachineStop();
+				instance.stateMachineStop();
 			}
+		};
+
+		if (instance.isLoaded) {
+			applyStateMachine();
+			return;
 		}
+
+		// The player already applies the constructor's state machine on load.
+		if (currentStateMachineId === initialStateMachineId) return;
+
+		const onLoad = () => {
+			if (!instance.isLoaded) return;
+			instance.removeEventListener('load', onLoad);
+			applyStateMachine();
+		};
+		instance.addEventListener('load', onLoad);
+
+		return () => instance.removeEventListener('load', onLoad);
 	});
 
 	$effect(() => {

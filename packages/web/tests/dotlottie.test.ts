@@ -871,6 +871,58 @@ describe.each([
       expect(signal?.aborted).toBe(true);
     });
 
+    // The worker case needs a workerId nothing else has used; see worker.test.ts.
+    (isWorker ? test.skip : test)(
+      'load() before ready replaces the constructor animation',
+      async () => {
+        const loadedManifest: boolean[] = [];
+
+        dotLottie = new DotLottie({
+          canvas,
+          src: jsonSrc,
+        });
+        dotLottie.addEventListener('load', () => {
+          loadedManifest.push(dotLottie.manifest !== null);
+        });
+        dotLottie.load({ src });
+
+        await vi.waitFor(
+          () => {
+            expect(dotLottie.manifest).not.toBeNull();
+          },
+          { timeout: 15000 },
+        );
+
+        expect(loadedManifest).toEqual([true]);
+      },
+      20000,
+    );
+
+    // Wrappers call load() at mount with the src the constructor already prefetches.
+    (isWorker ? test.skip : test)(
+      'load() before ready with the constructor src keeps the prefetch',
+      async () => {
+        const fetchSpy = vi.spyOn(window, 'fetch');
+
+        fetchSpy.mockClear();
+
+        const onLoad = vi.fn();
+
+        dotLottie = new DotLottie({ canvas, src });
+        dotLottie.addEventListener('load', onLoad);
+        dotLottie.load({ src });
+
+        await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(1), { timeout: 15000 });
+
+        const calls = fetchSpy.mock.calls.filter(([input]) => input === src);
+
+        expect(calls).toHaveLength(1);
+        expect((calls[0]?.[1] as RequestInit | undefined)?.signal?.aborted).toBe(false);
+        expect(dotLottie.manifest).not.toBeNull();
+      },
+      20000,
+    );
+
     test('loads lottie json file', async () => {
       const onLoad = vi.fn();
 
@@ -1607,6 +1659,31 @@ describe.each([
 
   // a worker has no HTMLMediaElement, so audio only plays on the main thread
   (isWorker ? describe.skip : describe)('audio', () => {
+    test.each([0, 0.25])('plays replacement audio at volume %s', async (volume) => {
+      const audioAtPlay = vi.fn();
+      const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(function (this: HTMLMediaElement) {
+        audioAtPlay(this.volume, this.muted);
+
+        return Promise.resolve();
+      });
+      const onLoad = vi.fn();
+
+      try {
+        dotLottie = new DotLottie({ canvas, src: audioSrc, volume: 0.75 });
+        dotLottie.addEventListener('load', onLoad);
+        await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(1));
+
+        dotLottie.load({ src: audioSrc, volume });
+        await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(2));
+        dotLottie.play();
+
+        await vi.waitFor(() => expect(audioAtPlay).toHaveBeenCalledWith(volume, volume === 0));
+        expect(dotLottie.volume).toBe(volume);
+      } finally {
+        play.mockRestore();
+      }
+    });
+
     test('replays an audio layer that spans the whole animation', async () => {
       // headless Chrome rejects play() without a user gesture
       const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
@@ -1902,6 +1979,56 @@ describe.each([
       await vi.waitUntil(() => dotLottie.currentFrame > currentFrameAtFreeze);
     });
 
+    (isWorker ? test.skip : test)('freeze and unfreeze from a state machine custom event', async () => {
+      const onLoad = vi.fn();
+
+      dotLottie = new DotLottie({ canvas, src });
+      dotLottie.addEventListener('load', onLoad);
+      await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(1));
+
+      const stateMachine = {
+        initial: 'Idle',
+        states: [
+          {
+            name: 'Idle',
+            type: 'GlobalState',
+            transitions: [{ type: 'Transition', toState: 'Playing', guards: [{ type: 'Event', inputName: 'play' }] }],
+          },
+          {
+            name: 'Playing',
+            type: 'PlaybackState',
+            animation: '',
+            autoplay: true,
+            loop: true,
+            transitions: [],
+            entryActions: [{ type: 'FireCustomEvent', value: 'freeze' }],
+          },
+        ],
+        inputs: [{ type: 'Event', name: 'play' }],
+      };
+
+      expect(await dotLottie.stateMachineLoadData(JSON.stringify(stateMachine))).toBe(true);
+      expect(await dotLottie.stateMachineStart()).toBe(true);
+
+      const onCustomEvent = vi.fn(() => dotLottie.freeze());
+
+      dotLottie.addEventListener('stateMachineCustomEvent', onCustomEvent);
+      await dotLottie.stateMachineFireEvent('play');
+      await vi.waitFor(() => expect(onCustomEvent).toHaveBeenCalledTimes(1));
+      expect(dotLottie.isFrozen).toBe(true);
+
+      const frameAtFreeze = dotLottie.currentFrame;
+
+      for (let frame = 0; frame < 5; frame += 1) {
+        await new Promise<number>((resolve) => requestAnimationFrame(resolve));
+      }
+
+      expect.soft(dotLottie.currentFrame).toBe(frameAtFreeze);
+      await dotLottie.unfreeze();
+      expect(dotLottie.isFrozen).toBe(false);
+      await vi.waitUntil(() => dotLottie.currentFrame > frameAtFreeze);
+    });
+
     test('freeze while animation is frozen does nothing', async () => {
       const onUnfreeze = vi.fn();
       const onFreeze = vi.fn();
@@ -1950,11 +2077,22 @@ describe.each([
 
       expect(dotLottie.isFrozen).toBe(false);
 
-      dotLottie.unfreeze();
+      await dotLottie.unfreeze();
 
       expect(dotLottie.isFrozen).toBe(false);
       expect(dotLottie.isPlaying).toBe(true);
 
+      expect(onUnfreeze).toHaveBeenCalledTimes(0);
+
+      await dotLottie.pause();
+
+      expect(dotLottie.isPaused).toBe(true);
+      expect(dotLottie.isFrozen).toBe(false);
+
+      await dotLottie.unfreeze();
+
+      expect(dotLottie.isPaused).toBe(true);
+      expect(dotLottie.isFrozen).toBe(false);
       expect(onUnfreeze).toHaveBeenCalledTimes(0);
     });
   });
@@ -3189,6 +3327,53 @@ describe.each([
 
       expect(dotLottie.isFrozen).toBe(false);
     });
+  });
+
+  test('preserves disabled offscreen freezing when updating autoResize', async () => {
+    canvas.style.position = 'fixed';
+    canvas.style.left = '-10000px';
+
+    dotLottie = new DotLottie({
+      canvas,
+      src: jsonSrc,
+      autoplay: true,
+      loop: true,
+    });
+
+    await vi.waitFor(() => {
+      expect(dotLottie.isFrozen).toBe(true);
+    });
+
+    await dotLottie.setRenderConfig({ freezeOnOffscreen: false });
+    expect(dotLottie.isFrozen).toBe(false);
+
+    await dotLottie.setRenderConfig({ autoResize: false });
+    expect(dotLottie.renderConfig.autoResize).toBe(false);
+    expect(dotLottie.isFrozen).toBe(false);
+    expect(dotLottie.renderConfig.freezeOnOffscreen).toBe(false);
+
+    await dotLottie.setRenderConfig({ freezeOnOffscreen: true });
+    expect(dotLottie.isFrozen).toBe(true);
+  });
+
+  test('keeps a manual freeze across freezeOnOffscreen with setRenderConfig partial updates', async () => {
+    dotLottie = new DotLottie({
+      canvas,
+      src: jsonSrc,
+      autoplay: true,
+      loop: true,
+      renderConfig: { freezeOnOffscreen: false },
+    });
+
+    await vi.waitFor(() => {
+      expect(dotLottie.isPlaying).toBe(true);
+    });
+
+    await dotLottie.freeze();
+    expect(dotLottie.isFrozen).toBe(true);
+
+    await dotLottie.setRenderConfig({ autoResize: false });
+    expect(dotLottie.isFrozen).toBe(true);
   });
 
   // setRenderConfig() before load observes the canvas early, so the observer's only "not visible" entry arrives
