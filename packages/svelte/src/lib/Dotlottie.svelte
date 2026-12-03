@@ -78,6 +78,8 @@
 				data,
 				renderConfig,
 				segment,
+				marker,
+				layout,
 				useFrameInterpolation,
 				backgroundColor,
 				mode,
@@ -133,8 +135,8 @@
 	});
 
 	$effect(() => {
-		if (dotLottie && typeof marker === 'string') {
-			dotLottie.setMarker(marker);
+		if (dotLottie) {
+			dotLottie.setMarker(marker ?? '');
 		}
 	});
 
@@ -204,7 +206,7 @@
 
 	$effect(() => {
 		if (dotLottie) {
-			dotLottie.setRenderConfig(renderConfig ?? {});
+			dotLottie.setRenderConfig({ freezeOnOffscreen: true, ...renderConfig });
 		}
 	});
 

@@ -164,7 +164,7 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
 
   public set renderConfig(value: Config['renderConfig']) {
     this._renderConfig = value;
-    this.dotLottie?.setRenderConfig(value ?? {});
+    this.dotLottie?.setRenderConfig({ freezeOnOffscreen: true, ...value });
   }
 
   @property({
@@ -287,13 +287,6 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
 
   public override connectedCallback(): void {
     super.connectedCallback();
-    this._init();
-  }
-
-  /**
-   * @see https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements#custom_element_lifecycle_callbacks
-   */
-  public adoptedCallback(): void {
     this._init();
   }
 
