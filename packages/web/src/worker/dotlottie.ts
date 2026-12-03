@@ -88,7 +88,15 @@ export interface DotLottieInstanceState {
 let workerManagerSingleton: WorkerManager | null = null;
 
 function workerManager(): WorkerManager {
-  workerManagerSingleton ??= new WorkerManager();
+  workerManagerSingleton ??= new WorkerManager((worker) => {
+    if (workerWasmUrl) {
+      worker.postMessage(createRpcRequest('setWasmUrl', { url: workerWasmUrl }));
+    }
+
+    workerFonts?.forEach((fontSource, fontName) => {
+      worker.postMessage(createRpcRequest('registerFont', { fontName, fontSource }));
+    });
+  });
 
   return workerManagerSingleton;
 }
@@ -102,6 +110,7 @@ function createRpcRequest<T extends keyof MethodParamsMap>(method: T, params: Me
 }
 
 let workerWasmUrl = '';
+let workerFonts: Map<string, string | ArrayBuffer | Uint8Array> | undefined;
 
 const canvasRegistry = new Map<HTMLCanvasElement, CanvasRegistryEntry>();
 
@@ -234,10 +243,6 @@ export class DotLottieWorker {
     this._worker = workerManager().getWorker(this._workerId);
 
     workerManager().assignAnimationToWorker(this._id, this._workerId);
-
-    if (workerWasmUrl) {
-      this._sendMessage('setWasmUrl', { url: workerWasmUrl });
-    }
 
     const fullConfig = {
       ...config,
@@ -1209,7 +1214,7 @@ export class DotLottieWorker {
 
     workerWasmUrl = resolveUrl(url);
 
-    // The constructor only forwards this to workers created after the call.
+    // New workers receive the current URL during initialization.
     workerManager().broadcastMessage(createRpcRequest('setWasmUrl', { url: workerWasmUrl }));
   }
 
@@ -1239,17 +1244,19 @@ export class DotLottieWorker {
   /**
    * @experimental
    *
-   * Register a custom font for use in animations in worker contexts
+   * Register a custom font for use in animations in current and future worker contexts.
    * @param fontName - The name of the font to register
    * @param fontSource - Either a URL string to fetch the font, or ArrayBuffer/Uint8Array of font data
-   * @returns Promise<boolean> - true if registration message was sent successfully
+   * @returns Promise<boolean> - true if the registration was saved and sent to any existing workers
    */
   public static async registerFont(fontName: string, fontSource: string | ArrayBuffer | Uint8Array): Promise<boolean> {
     try {
-      workerManager().broadcastMessage(createRpcRequest('registerFont', { fontName, fontSource }));
+      const savedSource = structuredClone(fontSource);
 
-      // Note: we can't easily wait for responses from all workers in a broadcast,
-      // so we return true if the broadcast was sent successfully
+      workerManager().broadcastMessage(createRpcRequest('registerFont', { fontName, fontSource }));
+      (workerFonts ??= new Map()).set(fontName, savedSource);
+
+      // Broadcast replies do not report whether individual workers registered the font.
       return true;
     } catch (error) {
       console.error(`Error broadcasting registerFont for "${fontName}":`, error);
