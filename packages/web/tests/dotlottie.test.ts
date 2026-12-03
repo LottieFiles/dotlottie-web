@@ -3329,6 +3329,53 @@ describe.each([
     });
   });
 
+  test('preserves disabled offscreen freezing when updating autoResize', async () => {
+    canvas.style.position = 'fixed';
+    canvas.style.left = '-10000px';
+
+    dotLottie = new DotLottie({
+      canvas,
+      src: jsonSrc,
+      autoplay: true,
+      loop: true,
+    });
+
+    await vi.waitFor(() => {
+      expect(dotLottie.isFrozen).toBe(true);
+    });
+
+    await dotLottie.setRenderConfig({ freezeOnOffscreen: false });
+    expect(dotLottie.isFrozen).toBe(false);
+
+    await dotLottie.setRenderConfig({ autoResize: false });
+    expect(dotLottie.renderConfig.autoResize).toBe(false);
+    expect(dotLottie.isFrozen).toBe(false);
+    expect(dotLottie.renderConfig.freezeOnOffscreen).toBe(false);
+
+    await dotLottie.setRenderConfig({ freezeOnOffscreen: true });
+    expect(dotLottie.isFrozen).toBe(true);
+  });
+
+  test('keeps a manual freeze across freezeOnOffscreen with setRenderConfig partial updates', async () => {
+    dotLottie = new DotLottie({
+      canvas,
+      src: jsonSrc,
+      autoplay: true,
+      loop: true,
+      renderConfig: { freezeOnOffscreen: false },
+    });
+
+    await vi.waitFor(() => {
+      expect(dotLottie.isPlaying).toBe(true);
+    });
+
+    await dotLottie.freeze();
+    expect(dotLottie.isFrozen).toBe(true);
+
+    await dotLottie.setRenderConfig({ autoResize: false });
+    expect(dotLottie.isFrozen).toBe(true);
+  });
+
   // setRenderConfig() before load observes the canvas early, so the observer's only "not visible" entry arrives
   // before the animation loop starts and freeze() ignores it. The load-time viewport check is then the only guard,
   // which is what these tests exercise (DotLottieReact always calls setRenderConfig() on mount).

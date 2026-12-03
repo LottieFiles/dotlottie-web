@@ -952,9 +952,9 @@ describe.each([
       expect(setRenderConfig).toHaveBeenCalledTimes(2);
     });
 
-    expect(setRenderConfig).toHaveBeenCalledWith({});
+    expect(setRenderConfig).toHaveBeenCalledWith({ freezeOnOffscreen: true });
 
-    // Falls back to the default values
+    // Falls back to the default values, including freezeOnOffscreen
     expect(dotLottie?.renderConfig).toEqual(defaultRenderConfig);
   });
 

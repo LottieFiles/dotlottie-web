@@ -1669,13 +1669,14 @@ export class DotLottie {
    */
   public setRenderConfig(config: RenderConfig): void {
     const { devicePixelRatio, freezeOnOffscreen, quality, ...restConfig } = config;
+    const wasFreezingOffscreen = this._renderConfig.freezeOnOffscreen ?? true;
 
     this._renderConfig = {
       ...this._renderConfig,
       ...restConfig,
       // devicePixelRatio is a special case, it should be set to the default value if it's not provided
       devicePixelRatio: devicePixelRatio || getDefaultDPR(),
-      freezeOnOffscreen: freezeOnOffscreen ?? true,
+      freezeOnOffscreen: freezeOnOffscreen ?? this._renderConfig.freezeOnOffscreen ?? true,
       ...(quality !== undefined && { quality }),
     };
 
@@ -1699,9 +1700,9 @@ export class DotLottie {
         }
       } else {
         OffscreenObserver.unobserve(this._canvas);
-        // If the animation was previously frozen, we need to unfreeze it now
-        // to ensure it resumes rendering when the canvas is back onscreen.
-        if (this._isFrozen) {
+        // If offscreen freezing is being disabled, unfreeze to resume rendering.
+        // Otherwise leave a manual freeze() untouched.
+        if (wasFreezingOffscreen && this._isFrozen) {
           this.unfreeze();
         }
       }

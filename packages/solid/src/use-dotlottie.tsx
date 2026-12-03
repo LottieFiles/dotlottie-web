@@ -236,7 +236,7 @@ export const useDotLottie = (config: DotLottieConfig): UseDotLottieReturn => {
     if (!dotLottieInstance) return;
 
     if (typeof config.renderConfig === 'object') {
-      dotLottieInstance.setRenderConfig(config.renderConfig);
+      dotLottieInstance.setRenderConfig({ freezeOnOffscreen: true, ...config.renderConfig });
     }
   });
   // data

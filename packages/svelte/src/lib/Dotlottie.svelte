@@ -204,7 +204,7 @@
 
 	$effect(() => {
 		if (dotLottie) {
-			dotLottie.setRenderConfig(renderConfig ?? {});
+			dotLottie.setRenderConfig({ freezeOnOffscreen: true, ...renderConfig });
 		}
 	});
 
