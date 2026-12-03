@@ -4,9 +4,12 @@ import { expect, it, vi } from 'vitest';
 import { useDotLottie } from '../src/use-dotlottie';
 
 vi.mock('@lottiefiles/dotlottie-web', () => ({
-  DotLottie: class {
-    isLoaded = true;
+  DotLottie: class extends EventTarget {
+    isLoaded = false;
+    isReady = false;
+    setLayout = vi.fn();
     setSegment = vi.fn();
+    setMarker = vi.fn();
     resetSegment = vi.fn();
     destroy = vi.fn();
     setThemeData = vi.fn();
@@ -33,6 +36,7 @@ it('resets the segment when the segment prop is cleared', () => {
     const player = dotLottie();
     if (!player) throw new Error('expected a player instance');
 
+    Object.assign(player, { isLoaded: true });
     const resetSegment = vi.mocked(player.resetSegment);
     resetSegment.mockClear();
 
@@ -42,6 +46,152 @@ it('resets the segment when the segment prop is cleared', () => {
 
     setSegment(undefined);
     expect(resetSegment).toHaveBeenCalledTimes(1);
+  } finally {
+    dispose();
+  }
+});
+
+it('clears the active marker when the marker prop is removed', () => {
+  const { dispose, dotLottie, setMarker } = createRoot((dispose) => {
+    const [marker, setMarker] = createSignal<Config['marker']>();
+    const { dotLottie, setCanvasRef } = useDotLottie({
+      get marker() {
+        return marker();
+      },
+    });
+
+    setCanvasRef({ addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as HTMLCanvasElement);
+
+    return { dispose, dotLottie, setMarker };
+  });
+
+  try {
+    const player = dotLottie();
+    if (!player) throw new Error('expected a player instance');
+
+    setMarker('Marker_3');
+    expect(player.setMarker).toHaveBeenLastCalledWith('Marker_3');
+
+    setMarker(undefined);
+    expect(player.setMarker).toHaveBeenLastCalledWith('');
+  } finally {
+    dispose();
+  }
+});
+
+function mountWithLayout() {
+  return createRoot((dispose) => {
+    const [layout, setLayout] = createSignal<Config['layout']>();
+    const { dotLottie, setCanvasRef } = useDotLottie({
+      get layout() {
+        return layout();
+      },
+    });
+
+    setCanvasRef({ addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as HTMLCanvasElement);
+
+    return { dispose, dotLottie, setLayout };
+  });
+}
+
+it('updates the layout after mount and restores defaults when cleared', () => {
+  const { dispose, dotLottie, setLayout } = mountWithLayout();
+
+  try {
+    const player = dotLottie();
+    if (!(player instanceof EventTarget)) throw new Error('expected a player instance');
+
+    Object.assign(player, { isReady: true });
+    player.dispatchEvent(new Event('ready'));
+    vi.mocked(player.setLayout).mockClear();
+
+    const layout = { fit: 'cover', align: [0, 1] } satisfies Config['layout'];
+    setLayout(layout);
+    expect(player.setLayout).toHaveBeenNthCalledWith(1, layout);
+
+    setLayout(undefined);
+    expect(player.setLayout).toHaveBeenNthCalledWith(2, {});
+  } finally {
+    dispose();
+  }
+});
+
+it('applies only the latest layout when the player becomes ready', () => {
+  const { dispose, dotLottie, setLayout } = mountWithLayout();
+
+  try {
+    const player = dotLottie();
+    if (!(player instanceof EventTarget)) throw new Error('expected a player instance');
+
+    const layout = { fit: 'cover', align: [1, 0] } satisfies Config['layout'];
+    setLayout({ fit: 'contain' });
+    setLayout(layout);
+    expect(player.setLayout).not.toHaveBeenCalled();
+
+    Object.assign(player, { isReady: true });
+    player.dispatchEvent(new Event('ready'));
+
+    expect(player.setLayout).toHaveBeenCalledExactlyOnceWith(layout);
+  } finally {
+    dispose();
+  }
+});
+
+it('applies the current custom theme on initial load and after a reload', () => {
+  const initialTheme = '{"rules":[]}';
+  const updatedTheme = '{"rules":[{"id":"color","type":"Color","value":[1,0,0]}]}';
+  const [themeData, setThemeData] = createSignal(initialTheme);
+  const { dispose, dotLottie } = createRoot((dispose) => {
+    const player = useDotLottie({
+      get themeData() {
+        return themeData();
+      },
+    });
+
+    player.setCanvasRef(new EventTarget() as HTMLCanvasElement);
+    return { dispose, dotLottie: player.dotLottie };
+  });
+
+  try {
+    const player = dotLottie();
+    if (!player) throw new Error('expected a player instance');
+
+    const loadEvents = player as unknown as EventTarget;
+    expect(player.setThemeData).not.toHaveBeenCalled();
+    Object.assign(player, { isLoaded: true });
+    loadEvents.dispatchEvent(new Event('load'));
+    expect.soft(player.setThemeData).toHaveBeenLastCalledWith(initialTheme);
+
+    setThemeData(updatedTheme);
+    expect(player.setThemeData).toHaveBeenLastCalledWith(updatedTheme);
+
+    vi.mocked(player.setThemeData).mockClear();
+    loadEvents.dispatchEvent(new Event('load'));
+    expect(player.setThemeData).toHaveBeenCalledExactlyOnceWith(updatedTheme);
+  } finally {
+    dispose();
+  }
+});
+
+it('preserves the selected theme when custom theme data is also supplied', () => {
+  const { dispose, dotLottie } = createRoot((dispose) => {
+    const player = useDotLottie({
+      themeId: 'selected-theme',
+      themeData: '{"rules":[]}',
+    });
+
+    player.setCanvasRef(new EventTarget() as HTMLCanvasElement);
+    return { dispose, dotLottie: player.dotLottie };
+  });
+
+  try {
+    const player = dotLottie();
+    if (!player) throw new Error('expected a player instance');
+
+    Object.assign(player, { isLoaded: true });
+    (player as unknown as EventTarget).dispatchEvent(new Event('load'));
+
+    expect(player.setThemeData).not.toHaveBeenCalled();
   } finally {
     dispose();
   }

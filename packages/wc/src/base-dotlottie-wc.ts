@@ -290,13 +290,6 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
     this._init();
   }
 
-  /**
-   * @see https://developer.mozilla.org/en-US/docs/Web/API/Web_components/Using_custom_elements#custom_element_lifecycle_callbacks
-   */
-  public adoptedCallback(): void {
-    this._init();
-  }
-
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
     this.dotLottie?.destroy();

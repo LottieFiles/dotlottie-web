@@ -982,6 +982,7 @@ export class DotLottie {
       config.layout?.align?.[1] ?? 0.5,
     );
     this._applyAssetResolver(config.assetResolver ?? null);
+    if (config.volume !== undefined) this.setVolume(config.volume);
 
     if (config.data) {
       if (this._canvas) {
@@ -1176,6 +1177,8 @@ export class DotLottie {
       return;
     }
 
+    const frameId = this._animationFrameId;
+
     try {
       const dt = this._lastFrameTime !== null ? time - this._lastFrameTime : 0;
 
@@ -1193,7 +1196,10 @@ export class DotLottie {
         this._draw();
       }
 
-      this._animationFrameId = this._frameManager.requestAnimationFrame(this._boundAnimationLoop);
+      // Event listeners can stop or restart the loop during this frame.
+      if (this._animationFrameId === frameId) {
+        this._animationFrameId = this._frameManager.requestAnimationFrame(this._boundAnimationLoop);
+      }
     } catch (error) {
       console.error('Error in animation frame:', error);
 
@@ -1470,7 +1476,7 @@ export class DotLottie {
    * Restarts frame rendering while maintaining the current playback state. Dispatches 'unfreeze' event.
    */
   public unfreeze(): void {
-    if (this._animationFrameId !== null) return;
+    if (!this._isFrozen) return;
 
     this._isFrozen = false;
 
