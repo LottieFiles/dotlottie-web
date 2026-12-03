@@ -76,6 +76,8 @@
 				data,
 				renderConfig,
 				segment,
+				marker,
+				layout,
 				useFrameInterpolation,
 				backgroundColor,
 				mode,
@@ -131,8 +133,8 @@
 	});
 
 	$effect(() => {
-		if (dotLottie && typeof marker === 'string') {
-			dotLottie.setMarker(marker);
+		if (dotLottie) {
+			dotLottie.setMarker(marker ?? '');
 		}
 	});
 
