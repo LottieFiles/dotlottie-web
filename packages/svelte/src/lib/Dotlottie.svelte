@@ -287,9 +287,23 @@
 
 	$effect(() => {
 		const currentThemeData = themeData;
-		if (dotLottie) {
-			dotLottie.setThemeData(currentThemeData);
-		}
+		const instance = dotLottie;
+		if (!instance) return;
+
+		instance.setThemeData(currentThemeData);
+
+		// The core clears custom theme data on every load, so reapply it once loaded.
+		const applyThemeData = () => {
+			if (currentThemeData && !untrack(() => themeId)) {
+				instance.setThemeData(currentThemeData);
+			}
+		};
+
+		instance.addEventListener('load', applyThemeData);
+
+		return () => {
+			instance.removeEventListener('load', applyThemeData);
+		};
 	});
 
 	$effect(() => {

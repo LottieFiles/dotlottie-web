@@ -2,7 +2,7 @@ import { DotLottie } from '@lottiefiles/dotlottie-web';
 import { userEvent } from '@testing-library/user-event';
 import { tick } from 'svelte';
 import { fromStore, writable } from 'svelte/store';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, type MockInstance, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 
 import DotLottieSvelte from '../src/lib/Dotlottie.svelte';
@@ -914,5 +914,57 @@ describe('DotLottieSvelte', () => {
     await vi.waitFor(() => {
       expect(stateMachineSetConfig).toHaveBeenCalledWith(config);
     });
+  });
+
+  test('applies themeData once the animation loads and after reloads', async () => {
+    const themeData = '{"rules":[]}';
+    let setThemeData: MockInstance<DotLottie['setThemeData']> | undefined;
+    const onLoad = vi.fn();
+    const dotLottieRefCallback = vi.fn((player: DotLottie) => {
+      setThemeData = vi.spyOn(player, 'setThemeData');
+      player.addEventListener('load', onLoad);
+    });
+    const props = { src: dotLottieSrc, themeData, dotLottieRefCallback };
+    const { rerender } = render(DotLottieSvelte, props);
+
+    await vi.waitFor(() => {
+      expect(onLoad).toHaveBeenCalled();
+    });
+
+    expect(setThemeData).toHaveBeenLastCalledWith(themeData);
+    expect(setThemeData).toHaveLastReturnedWith(true);
+
+    const loadCount = onLoad.mock.calls.length;
+
+    setThemeData?.mockClear();
+    await rerender({ ...props, src: lottieSrc });
+
+    await vi.waitFor(() => {
+      expect(onLoad.mock.calls.length).toBeGreaterThan(loadCount);
+      expect(setThemeData).toHaveBeenLastCalledWith(themeData);
+      expect(setThemeData).toHaveLastReturnedWith(true);
+    });
+  });
+
+  test('does not apply themeData on load when themeId is set', async () => {
+    let setThemeData: MockInstance<DotLottie['setThemeData']> | undefined;
+    const onLoad = vi.fn();
+    const dotLottieRefCallback = vi.fn((player: DotLottie) => {
+      setThemeData = vi.spyOn(player, 'setThemeData');
+      player.addEventListener('load', onLoad);
+    });
+
+    render(DotLottieSvelte, {
+      src: dotLottieSrc,
+      themeId: 'selected-theme',
+      themeData: '{"rules":[]}',
+      dotLottieRefCallback,
+    });
+
+    await vi.waitFor(() => {
+      expect(onLoad).toHaveBeenCalledTimes(1);
+    });
+
+    expect(setThemeData?.mock.results.every((result) => result.value === false)).toBe(true);
   });
 });
