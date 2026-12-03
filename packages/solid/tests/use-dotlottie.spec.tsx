@@ -16,6 +16,8 @@ vi.mock('@lottiefiles/dotlottie-web', () => ({
     setSpeed = vi.fn();
     renderConfig: { freezeOnOffscreen?: boolean; devicePixelRatio?: number } = { freezeOnOffscreen: true };
     setThemeData = vi.fn();
+    stateMachineLoad = vi.fn(() => true);
+    stateMachineStart = vi.fn(() => true);
     stateMachineStop = vi.fn();
     stateMachineSetConfig = vi.fn();
     // Same contract as the player: an omitted freezeOnOffscreen keeps the current value.
@@ -265,6 +267,59 @@ it('preserves the selected theme when custom theme data is also supplied', () =>
     (player as unknown as EventTarget).dispatchEvent(new Event('load'));
 
     expect(player.setThemeData).not.toHaveBeenCalled();
+  } finally {
+    dispose();
+  }
+});
+
+it('applies a stateMachineId changed while the animation is loading once it loads', () => {
+  const [stateMachineId, setStateMachineId] = createSignal<string | undefined>();
+  const { dispose, dotLottie } = createRoot((dispose) => {
+    const player = useDotLottie({
+      get stateMachineId() {
+        return stateMachineId();
+      },
+    });
+
+    player.setCanvasRef(new EventTarget() as HTMLCanvasElement);
+    return { dispose, dotLottie: player.dotLottie };
+  });
+
+  try {
+    const player = dotLottie();
+    if (!player) throw new Error('expected a player instance');
+
+    setStateMachineId('superseded');
+    setStateMachineId('StateMachine1');
+    expect(player.stateMachineLoad).not.toHaveBeenCalled();
+
+    Object.assign(player, { isLoaded: true });
+    (player as unknown as EventTarget).dispatchEvent(new Event('load'));
+
+    expect(player.stateMachineLoad).toHaveBeenCalledExactlyOnceWith('StateMachine1');
+    expect(player.stateMachineStart).toHaveBeenCalledOnce();
+  } finally {
+    dispose();
+  }
+});
+
+it('leaves the initial stateMachineId to the player on load', () => {
+  const { dispose, dotLottie } = createRoot((dispose) => {
+    const player = useDotLottie({ stateMachineId: 'StateMachine1' });
+
+    player.setCanvasRef(new EventTarget() as HTMLCanvasElement);
+    return { dispose, dotLottie: player.dotLottie };
+  });
+
+  try {
+    const player = dotLottie();
+    if (!player) throw new Error('expected a player instance');
+
+    Object.assign(player, { isLoaded: true });
+    (player as unknown as EventTarget).dispatchEvent(new Event('load'));
+
+    expect(player.stateMachineLoad).not.toHaveBeenCalled();
+    expect(player.stateMachineStop).not.toHaveBeenCalled();
   } finally {
     dispose();
   }

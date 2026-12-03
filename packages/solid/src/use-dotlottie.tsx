@@ -70,8 +70,21 @@ export const useDotLottie = (config: DotLottieConfig): UseDotLottieReturn => {
     }
   };
 
+  const applyStateMachine = (dotLottieInstance: DotLottie, stateMachineId: string | undefined): void => {
+    if (typeof stateMachineId === 'string' && stateMachineId.length > 0) {
+      const smLoaded = dotLottieInstance.stateMachineLoad(stateMachineId);
+
+      if (smLoaded) {
+        dotLottieInstance.stateMachineStart();
+      }
+    } else {
+      dotLottieInstance.stateMachineStop();
+    }
+  };
+
   const setCanvasRef = (canvas: HTMLCanvasElement | null): void => {
     if (canvas) {
+      const initialStateMachineId = config.stateMachineId;
       const dotLottieInstance = new DotLottie({
         ...config,
         canvas,
@@ -87,6 +100,11 @@ export const useDotLottie = (config: DotLottieConfig): UseDotLottieReturn => {
 
         if (themeData && !config.themeId) {
           dotLottieInstance.setThemeData(themeData);
+        }
+
+        // The player only applies the state machine it was constructed with.
+        if (config.stateMachineId !== initialStateMachineId) {
+          applyStateMachine(dotLottieInstance, config.stateMachineId);
         }
       });
 
@@ -350,15 +368,7 @@ export const useDotLottie = (config: DotLottieConfig): UseDotLottieReturn => {
         if (!dotLottieInstance) return;
 
         if (dotLottieInstance.isLoaded) {
-          if (typeof config.stateMachineId === 'string' && config.stateMachineId.length > 0) {
-            const smLoaded = dotLottieInstance.stateMachineLoad(config.stateMachineId);
-
-            if (smLoaded) {
-              dotLottieInstance.stateMachineStart();
-            }
-          } else {
-            dotLottieInstance.stateMachineStop();
-          }
+          applyStateMachine(dotLottieInstance, config.stateMachineId);
         }
       },
     ),
