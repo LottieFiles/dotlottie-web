@@ -170,3 +170,46 @@ describe('DotLottieVue speed', () => {
     expect(instance().speed).toBe(1);
   });
 });
+
+describe('DotLottieVue stateMachineId', () => {
+  test('applies the latest stateMachineId after the animation loads', async () => {
+    // eslint-disable-next-line node/no-unsupported-features/node-builtins
+    const smSrc = new URL('../../../fixtures/sm.lottie', import.meta.url).href;
+    // eslint-disable-next-line node/no-unsupported-features/node-builtins
+    const src = new URL('pending-sm.lottie', smSrc).href;
+    const response = await fetch(smSrc);
+    const pending = Promise.withResolvers<Response>();
+    const originalFetch = globalThis.fetch;
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input, init) => (input === src ? pending.promise : originalFetch(input, init)));
+
+    try {
+      const props = reactive<{ src: string; stateMachineId?: string }>({ src });
+      const { instance } = mount(props);
+
+      await vi.waitFor(() => {
+        expect(fetchSpy).toHaveBeenCalledWith(src, expect.anything());
+      });
+
+      const stateMachineLoad = vi.spyOn(instance(), 'stateMachineLoad');
+      const stateMachineStart = vi.spyOn(instance(), 'stateMachineStart');
+
+      props.stateMachineId = 'superseded';
+      await nextTick();
+      props.stateMachineId = 'StateMachine1';
+      await nextTick();
+      expect(instance().isLoaded).toBe(false);
+      expect(stateMachineLoad).not.toHaveBeenCalled();
+
+      pending.resolve(response);
+      await vi.waitFor(() => {
+        expect(stateMachineLoad).toHaveBeenCalledExactlyOnceWith('StateMachine1');
+        expect(stateMachineStart).toHaveReturnedWith(true);
+      });
+    } finally {
+      pending.resolve(response);
+      fetchSpy.mockRestore();
+    }
+  });
+});
