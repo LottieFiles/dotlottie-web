@@ -132,6 +132,30 @@ describe('DotLottieVue useFrameInterpolation', () => {
   });
 });
 
+describe('DotLottieVue renderConfig', () => {
+  test('restores freezeOnOffscreen when a later renderConfig omits it', async () => {
+    const props = reactive<{
+      src: string;
+      renderConfig: { freezeOnOffscreen?: boolean; devicePixelRatio?: number };
+    }>({
+      src: lottieSrc,
+      renderConfig: { freezeOnOffscreen: false },
+    });
+    const { instance } = mount(props);
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+    expect(instance().renderConfig.freezeOnOffscreen).toBe(false);
+
+    props.renderConfig = { devicePixelRatio: 0.5 };
+    await nextTick();
+
+    await vi.waitFor(() => {
+      expect(instance().renderConfig.freezeOnOffscreen).toBe(true);
+    });
+    expect(instance().renderConfig.devicePixelRatio).toBe(0.5);
+  });
+});
+
 describe('DotLottieVue speed', () => {
   test('resets playback speed when the speed prop is removed', async () => {
     const props = reactive<{ src: string; speed?: number }>({ src: lottieSrc, speed: 2 });

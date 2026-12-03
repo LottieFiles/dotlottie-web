@@ -78,6 +78,8 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
   const dotLottieRef = useRef<T | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const previousSrcRef = useRef(src);
+  const previousDataRef = useRef(data);
+  const initialStateMachineIdRef = useRef(stateMachineId);
   const dotLottieRefCallbackRef = useRef<RefCallback<T | null> | undefined>(dotLottieRefCallback);
   const pendingDestroyRef = useRef<{
     canvas: HTMLCanvasElement;
@@ -129,6 +131,7 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
         pendingDestroyRef.current = null;
         dotLottieRef.current = pending.instance;
       } else if (dotLottieRef.current?.canvas !== canvas) {
+        initialStateMachineIdRef.current = configRef.current?.stateMachineId;
         dotLottieRef.current = createDotLottie({
           ...configRef.current,
           canvas,
@@ -231,10 +234,15 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentional deep comparison via JSON.stringify
   useEffect(() => {
-    dotLottieRef.current?.setRenderConfig(renderConfig ?? {});
+    dotLottieRef.current?.setRenderConfig({ freezeOnOffscreen: true, ...renderConfig });
   }, [JSON.stringify(renderConfig)]);
 
   useEffect(() => {
+    // The instance created in setCanvasRef already received the initial data.
+    if (data === previousDataRef.current) return;
+
+    previousDataRef.current = data;
+
     if (typeof data !== 'string' && typeof data !== 'object') return;
 
     dotLottieRef.current?.load({
@@ -286,17 +294,38 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
   }, [layout?.fit, layout?.align?.[0], layout?.align?.[1]]);
 
   useEffect(() => {
-    if (dotLottieRef.current?.isLoaded) {
+    const instance = dotLottieRef.current;
+    if (!instance) return;
+
+    const applyStateMachine = (): void => {
       if (typeof stateMachineId === 'string' && stateMachineId) {
-        const smLoaded = dotLottieRef.current.stateMachineLoad(stateMachineId);
+        const smLoaded = instance.stateMachineLoad(stateMachineId);
 
         if (smLoaded) {
-          dotLottieRef.current.stateMachineStart();
+          instance.stateMachineStart();
         }
       } else {
-        dotLottieRef.current.stateMachineStop();
+        instance.stateMachineStop();
       }
+    };
+
+    if (instance.isLoaded) {
+      applyStateMachine();
+
+      return;
     }
+
+    // The player already applies the constructor's selection on load.
+    if (stateMachineId === initialStateMachineIdRef.current) return;
+
+    const onLoad = (): void => {
+      instance.removeEventListener('load', onLoad);
+      applyStateMachine();
+    };
+
+    instance.addEventListener('load', onLoad);
+
+    return () => instance.removeEventListener('load', onLoad);
   }, [stateMachineId]);
 
   useEffect(() => {

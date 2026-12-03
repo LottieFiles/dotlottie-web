@@ -77,7 +77,12 @@ export const useDotLottie = (config: DotLottieConfig): UseDotLottieReturn => {
         canvas,
       });
 
+      // The speed prop may change while the animation is still loading.
       dotLottieInstance.addEventListener('load', () => {
+        if (typeof config.speed === 'number') {
+          dotLottieInstance.setSpeed(config.speed);
+        }
+
         const themeData = config.themeData;
 
         if (themeData && !config.themeId) {
@@ -236,7 +241,7 @@ export const useDotLottie = (config: DotLottieConfig): UseDotLottieReturn => {
     if (!dotLottieInstance) return;
 
     if (typeof config.renderConfig === 'object') {
-      dotLottieInstance.setRenderConfig(config.renderConfig);
+      dotLottieInstance.setRenderConfig({ freezeOnOffscreen: true, ...config.renderConfig });
     }
   });
   // data

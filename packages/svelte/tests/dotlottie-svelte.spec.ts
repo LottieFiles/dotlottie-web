@@ -63,6 +63,36 @@ describe('DotLottieSvelte', () => {
     });
   });
 
+  test('fetches the src once on mount', async () => {
+    const realFetch = window.fetch;
+    const calls: Array<{ signal: AbortSignal | null | undefined; url: string }> = [];
+    const fetchSpy = vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+
+      calls.push({ url, signal: init?.signal });
+
+      return realFetch.call(window, input, init);
+    });
+    const dotLottieRefCallback = vi.fn<(player: DotLottie) => void>();
+
+    try {
+      render(DotLottieSvelte, { src: dotLottieSrc, dotLottieRefCallback });
+
+      await vi.waitFor(() => {
+        const instance = dotLottieRefCallback.mock.calls[0]?.[0];
+
+        if (!instance?.isLoaded) throw new Error('expected a loaded player');
+      });
+
+      const srcCalls = calls.filter((call) => call.url === dotLottieSrc);
+
+      expect(srcCalls).toHaveLength(1);
+      expect(srcCalls[0]?.signal?.aborted ?? false).toBe(false);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   test('resets the segment when the segment prop is cleared', async () => {
     const dotLottieRefCallback = vi.fn<(player: DotLottie) => void>();
     const props = { src: dotLottieSrc, dotLottieRefCallback };
@@ -575,7 +605,7 @@ describe('DotLottieSvelte', () => {
     rerender({ src: dotLottieSrc, autoplay: true, renderConfig: undefined, dotLottieRefCallback });
 
     await vi.waitFor(() => {
-      expect(setRenderConfig).toHaveBeenCalledWith({});
+      expect(setRenderConfig).toHaveBeenCalledWith({ freezeOnOffscreen: true });
     });
 
     expect(dotLottie?.renderConfig).toEqual(defaultRenderConfig);
@@ -681,6 +711,29 @@ describe('DotLottieSvelte', () => {
         speed: 2,
       }),
     );
+  });
+
+  test('applies the initial layout and marker props on load', async () => {
+    const onLoad = vi.fn();
+    const dotLottieRefCallback = vi.fn((player: DotLottie) => {
+      player.addEventListener('load', onLoad);
+    });
+
+    render(DotLottieSvelte, {
+      src: dotLottieSrc,
+      layout: { align: [0, 1], fit: 'cover' },
+      marker: 'Marker_1',
+      dotLottieRefCallback,
+    });
+
+    await vi.waitFor(() => {
+      expect(onLoad).toHaveBeenCalledTimes(1);
+    });
+
+    const dotLottie = dotLottieRefCallback.mock.calls[0]?.[0];
+
+    expect(dotLottie?.layout).toEqual({ align: [0, 1], fit: 'cover' });
+    expect(dotLottie?.marker).toBe('Marker_1');
   });
 
   test('calls dotLottie.setLayout when layout prop changes', async () => {
@@ -794,6 +847,47 @@ describe('DotLottieSvelte', () => {
     await vi.waitFor(() => {
       expect(stateMachineStop).toHaveBeenCalledTimes(1);
     });
+  });
+
+  test('applies the latest stateMachineId after a pending animation load', async () => {
+    const src = new URL('pending-sm.lottie', smSrc).href;
+    const response = await fetch(smSrc);
+    const pending = Promise.withResolvers<Response>();
+    const originalFetch = globalThis.fetch;
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((input, init) =>
+        input === src ? pending.promise.then((result) => result.clone()) : originalFetch(input, init),
+      );
+    const dotLottieRefCallback = vi.fn<(player: DotLottie) => void>();
+
+    try {
+      const { rerender } = render(DotLottieSvelte, { src, dotLottieRefCallback });
+      await vi.waitFor(() => {
+        expect(dotLottieRefCallback).toHaveBeenCalledTimes(1);
+        expect(fetchSpy).toHaveBeenCalledWith(src, expect.anything());
+      });
+      const dotLottie = dotLottieRefCallback.mock.calls[0][0];
+      const onLoad = vi.fn();
+      dotLottie.addEventListener('load', onLoad);
+      const stateMachineLoad = vi.spyOn(dotLottie, 'stateMachineLoad').mockReturnValue(true);
+      const stateMachineStart = vi.spyOn(dotLottie, 'stateMachineStart');
+
+      await rerender({ src, stateMachineId: 'superseded', dotLottieRefCallback });
+      await rerender({ src, stateMachineId: 'testSM', dotLottieRefCallback });
+      expect(dotLottie.isLoaded).toBe(false);
+      expect(stateMachineLoad).not.toHaveBeenCalled();
+
+      pending.resolve(response);
+      await vi.waitFor(() => {
+        expect(onLoad).toHaveBeenCalledTimes(1);
+        expect(stateMachineLoad).toHaveBeenCalledExactlyOnceWith('testSM');
+        expect(stateMachineStart).toHaveBeenCalledTimes(1);
+      });
+    } finally {
+      pending.resolve(response);
+      fetchSpy.mockRestore();
+    }
   });
 
   test('calls stateMachineSetConfig when stateMachineConfig prop changes', async () => {

@@ -34,6 +34,80 @@ const setWasmUrlPosts = (spy: PostMessageSpy): Array<{ params: { url: string } }
     .map((call) => call[0] as { method?: string; params: { url: string } })
     .filter((msg) => msg.method === 'setWasmUrl');
 
+test('load during worker creation sends the replacement after create', async () => {
+  const canvas = createCanvas();
+  const replacement = new URL('../../../fixtures/test.lottie?replacement', import.meta.url).href;
+  const postMessage = Worker.prototype.postMessage;
+  const createRequests: Array<() => void> = [];
+  const postSpy = vi.spyOn(Worker.prototype, 'postMessage').mockImplementation(function (
+    this: Worker,
+    message: { method: string },
+    transfer: Transferable[] | StructuredSerializeOptions = [],
+  ) {
+    const send = (): void => Reflect.apply(postMessage, this, [message, transfer]);
+
+    if (message.method === 'create') {
+      createRequests.push(send);
+    } else {
+      send();
+    }
+  });
+  const player = new DotLottieWorker({ canvas, src });
+
+  try {
+    const loading = player.load({ src: replacement });
+
+    expect(postSpy.mock.calls.some(([message]) => message.method === 'load')).toBe(false);
+    expect(createRequests).toHaveLength(1);
+    createRequests.shift()?.();
+    await loading;
+
+    expect(postSpy).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'load',
+        params: expect.objectContaining({ config: expect.objectContaining({ src: replacement }) }),
+      }),
+      [],
+    );
+  } finally {
+    createRequests.shift()?.();
+    await player.destroy();
+    canvas.remove();
+  }
+});
+
+test('load during creation on a fresh worker replaces the animation', async () => {
+  const canvas = createCanvas();
+  const initial = new URL('../../../fixtures/test.json', import.meta.url).href;
+  const replacement = new URL('../../../fixtures/test.lottie', import.meta.url).href;
+  const player = new DotLottieWorker({
+    canvas,
+    src: initial,
+    workerId: 'fresh-load-during-create',
+  });
+  const loadedManifest: boolean[] = [];
+
+  player.addEventListener('load', () => {
+    loadedManifest.push(player.manifest !== null);
+  });
+
+  try {
+    await player.load({ src: replacement });
+
+    await vi.waitFor(
+      () => {
+        expect(player.manifest).not.toBeNull();
+      },
+      { timeout: 15000 },
+    );
+
+    expect(loadedManifest).toEqual([true]);
+  } finally {
+    await player.destroy();
+    canvas.remove();
+  }
+}, 20000);
+
 describe('DotLottieWorker canvas adoption (React StrictMode pattern)', () => {
   test('destroy → immediate re-create on the same canvas adopts the worker-side instance', async () => {
     const canvas = createCanvas();

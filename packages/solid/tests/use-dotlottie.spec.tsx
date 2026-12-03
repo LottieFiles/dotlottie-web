@@ -12,9 +12,22 @@ vi.mock('@lottiefiles/dotlottie-web', () => ({
     setMarker = vi.fn();
     resetSegment = vi.fn();
     destroy = vi.fn();
+    speed = 1;
+    setSpeed = vi.fn();
+    renderConfig: { freezeOnOffscreen?: boolean; devicePixelRatio?: number } = { freezeOnOffscreen: true };
     setThemeData = vi.fn();
     stateMachineStop = vi.fn();
     stateMachineSetConfig = vi.fn();
+    // Same contract as the player: an omitted freezeOnOffscreen keeps the current value.
+    setRenderConfig(config: { freezeOnOffscreen?: boolean; devicePixelRatio?: number }): void {
+      const previous = this.renderConfig.freezeOnOffscreen ?? true;
+
+      this.renderConfig = {
+        ...this.renderConfig,
+        ...config,
+        freezeOnOffscreen: config.freezeOnOffscreen ?? previous,
+      };
+    }
   },
 }));
 
@@ -46,6 +59,36 @@ it('resets the segment when the segment prop is cleared', () => {
 
     setSegment(undefined);
     expect(resetSegment).toHaveBeenCalledTimes(1);
+  } finally {
+    dispose();
+  }
+});
+
+it('applies a speed changed while the animation is loading once it loads', () => {
+  const { dispose, dotLottie, setSpeed } = createRoot((dispose) => {
+    const [speed, setSpeed] = createSignal(1);
+    const { dotLottie, setCanvasRef } = useDotLottie({
+      get speed() {
+        return speed();
+      },
+    });
+
+    setCanvasRef({ addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as HTMLCanvasElement);
+
+    return { dispose, dotLottie, setSpeed };
+  });
+
+  try {
+    const player = dotLottie();
+    if (!player) throw new Error('expected a player instance');
+
+    Object.assign(player, { isLoaded: false });
+    setSpeed(2);
+
+    Object.assign(player, { isLoaded: true });
+    (player as unknown as EventTarget).dispatchEvent(new Event('load'));
+
+    expect(player.setSpeed).toHaveBeenLastCalledWith(2);
   } finally {
     dispose();
   }
@@ -168,6 +211,36 @@ it('applies the current custom theme on initial load and after a reload', () => 
     vi.mocked(player.setThemeData).mockClear();
     loadEvents.dispatchEvent(new Event('load'));
     expect(player.setThemeData).toHaveBeenCalledExactlyOnceWith(updatedTheme);
+  } finally {
+    dispose();
+  }
+});
+
+it('restores freezeOnOffscreen when a later renderConfig omits it', () => {
+  const [renderConfig, setRenderConfig] = createSignal<Config['renderConfig']>({ freezeOnOffscreen: false });
+  const { dispose, dotLottie } = createRoot((dispose) => {
+    const player = useDotLottie({
+      get renderConfig() {
+        return renderConfig();
+      },
+    });
+
+    player.setCanvasRef({ addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as HTMLCanvasElement);
+
+    return { dispose, dotLottie: player.dotLottie };
+  });
+
+  try {
+    const player = dotLottie();
+
+    if (!player) throw new Error('expected a player instance');
+
+    expect(player.renderConfig.freezeOnOffscreen).toBe(false);
+
+    setRenderConfig({ devicePixelRatio: 0.5 });
+
+    expect(player.renderConfig.freezeOnOffscreen).toBe(true);
+    expect(player.renderConfig.devicePixelRatio).toBe(0.5);
   } finally {
     dispose();
   }
