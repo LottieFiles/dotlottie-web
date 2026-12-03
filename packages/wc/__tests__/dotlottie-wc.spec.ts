@@ -592,19 +592,20 @@ describe.each([
 
     const originalRenderConfig = dotLottie.renderConfig;
 
-    rerender({ renderconfig: JSON.stringify({ devicePixelRatio: 0.5 }) });
+    rerender({ renderconfig: JSON.stringify({ devicePixelRatio: 0.5, freezeOnOffscreen: false }) });
 
     expect(setRenderConfig).toHaveBeenCalledTimes(1);
-    expect(setRenderConfig).toHaveBeenCalledWith({ devicePixelRatio: 0.5 });
+    expect(setRenderConfig).toHaveBeenCalledWith({ devicePixelRatio: 0.5, freezeOnOffscreen: false });
 
     await vi.waitFor(() => {
       expect(dotLottie.renderConfig).toHaveProperty('devicePixelRatio', 0.5);
+      expect(dotLottie.renderConfig.freezeOnOffscreen).toBe(false);
     });
 
     rerender({});
 
     expect(setRenderConfig).toHaveBeenCalledTimes(2);
-    expect(setRenderConfig).toHaveBeenCalledWith({});
+    expect(setRenderConfig).toHaveBeenCalledWith({ freezeOnOffscreen: true });
 
     // falls back to default values
     await vi.waitFor(() => {
@@ -675,22 +676,30 @@ describe.each([
     expect(element.dotLottie).not.toBe(dotLottie);
   });
 
-  test('dotLottie instance is recreated when component is adopted to a new document', async () => {
+  test('recreates a single canvas and player when adopted to a new document', () => {
     const { element } = render(elementName, { src });
-
-    const dotLottie = element.dotLottie as DotLottie | DotLottieWorker;
-    const destroy = vi.spyOn(dotLottie, 'destroy');
-
-    expect(element.dotLottie).toBe(dotLottie);
-
+    const initialPlayer = element.dotLottie!;
+    const destroyInitialPlayer = vi.spyOn(initialPlayer, 'destroy');
     const iframe = document.createElement('iframe');
-
-    // move the component to a new document
     document.body.appendChild(iframe);
-    iframe.contentDocument?.body.appendChild(element);
 
-    expect(destroy).toHaveBeenCalledTimes(1);
-    expect(element.dotLottie).not.toBe(dotLottie);
+    try {
+      iframe.contentDocument!.body.appendChild(element);
+      const adoptedPlayer = element.dotLottie!;
+      const destroyAdoptedPlayer = vi.spyOn(adoptedPlayer, 'destroy');
+
+      expect(adoptedPlayer).not.toBe(initialPlayer);
+      expect(destroyInitialPlayer).toHaveBeenCalledTimes(1);
+      expect.soft(element.shadowRoot?.querySelectorAll('canvas')).toHaveLength(1);
+
+      element.remove();
+      expect(destroyAdoptedPlayer).toHaveBeenCalledTimes(1);
+      expect(element.dotLottie).toBeNull();
+      expect(element.shadowRoot?.querySelectorAll('canvas')).toHaveLength(0);
+    } finally {
+      element.remove();
+      iframe.remove();
+    }
   });
 
   test('calls stateMachineLoad and stateMachineStart when statemachineid attribute changes', async () => {

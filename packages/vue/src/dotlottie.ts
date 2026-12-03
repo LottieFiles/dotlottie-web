@@ -134,8 +134,8 @@ export const DotLottieVue = defineComponent({
     watch(
       () => marker?.value,
       (newVal) => {
-        if (dotLottie && typeof newVal !== 'undefined') {
-          dotLottie.setMarker(newVal);
+        if (dotLottie) {
+          dotLottie.setMarker(newVal ?? '');
         }
       },
     );
@@ -181,8 +181,8 @@ export const DotLottieVue = defineComponent({
     watch(
       () => speed?.value,
       (newVal) => {
-        if (dotLottie && typeof newVal !== 'undefined') {
-          dotLottie.setSpeed(newVal);
+        if (dotLottie) {
+          dotLottie.setSpeed(newVal ?? 1);
         }
       },
     );
@@ -261,7 +261,7 @@ export const DotLottieVue = defineComponent({
       () => renderConfig?.value,
       (newVal) => {
         if (dotLottie && typeof newVal !== 'undefined') {
-          dotLottie.setRenderConfig(newVal);
+          dotLottie.setRenderConfig({ freezeOnOffscreen: true, ...newVal });
         }
       },
       { deep: true },

@@ -78,6 +78,7 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
   const dotLottieRef = useRef<T | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const previousSrcRef = useRef(src);
+  const previousDataRef = useRef(data);
   const initialStateMachineIdRef = useRef(stateMachineId);
   const dotLottieRefCallbackRef = useRef<RefCallback<T | null> | undefined>(dotLottieRefCallback);
   const pendingDestroyRef = useRef<{
@@ -233,10 +234,15 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: intentional deep comparison via JSON.stringify
   useEffect(() => {
-    dotLottieRef.current?.setRenderConfig(renderConfig ?? {});
+    dotLottieRef.current?.setRenderConfig({ freezeOnOffscreen: true, ...renderConfig });
   }, [JSON.stringify(renderConfig)]);
 
   useEffect(() => {
+    // The instance created in setCanvasRef already received the initial data.
+    if (data === previousDataRef.current) return;
+
+    previousDataRef.current = data;
+
     if (typeof data !== 'string' && typeof data !== 'object') return;
 
     dotLottieRef.current?.load({
