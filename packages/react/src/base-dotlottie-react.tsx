@@ -78,6 +78,7 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
   const dotLottieRef = useRef<T | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const previousSrcRef = useRef(src);
+  const previousDataRef = useRef(data);
   const dotLottieRefCallbackRef = useRef<RefCallback<T | null> | undefined>(dotLottieRefCallback);
   const pendingDestroyRef = useRef<{
     canvas: HTMLCanvasElement;
@@ -235,6 +236,11 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
   }, [JSON.stringify(renderConfig)]);
 
   useEffect(() => {
+    // The instance created in setCanvasRef already received the initial data.
+    if (data === previousDataRef.current) return;
+
+    previousDataRef.current = data;
+
     if (typeof data !== 'string' && typeof data !== 'object') return;
 
     dotLottieRef.current?.load({

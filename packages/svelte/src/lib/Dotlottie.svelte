@@ -76,6 +76,8 @@
 				data,
 				renderConfig,
 				segment,
+				marker,
+				layout,
 				useFrameInterpolation,
 				backgroundColor,
 				mode,

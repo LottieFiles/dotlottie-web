@@ -124,7 +124,17 @@ export class DotLottie {
 
   private _pendingLoad: { data?: Data; dataPromise?: Promise<string | ArrayBuffer> | null; src?: string } | null = null;
 
+  // Replacement requested before the core exists. Applied once wasm is ready so
+  // it replaces the constructor animation instead of being dropped.
+  private _queuedLoad: Omit<Config, 'canvas'> | null = null;
+
   private _srcFetchAbort: AbortController | null = null;
+
+  // Constructor prefetch that a queued load for the same src may take over.
+  private _reusablePrefetch: { abort: AbortController; promise: Promise<string | ArrayBuffer>; src: string } | null =
+    null;
+
+  private _initialSrc: string | null = null;
 
   private _loadGeneration = 0;
 
@@ -215,6 +225,7 @@ export class DotLottie {
       srcPrefetch = this._fetchData(config.src, this._srcFetchAbort.signal);
       // Errors surface via _loadFromSrc after 'ready'; this only avoids an unhandled rejection.
       srcPrefetch.catch(() => {});
+      this._initialSrc = config.src;
     }
 
     this._initWasm()
@@ -261,6 +272,28 @@ export class DotLottie {
 
         // A ready listener can replace the initial animation or destroy the player.
         if (loadGeneration !== this._loadGeneration) return;
+
+        const queuedLoad = this._queuedLoad;
+
+        if (queuedLoad?.data || queuedLoad?.src) {
+          this._queuedLoad = null;
+
+          // Same src as the constructor: keep the prefetch running alongside wasm init.
+          if (
+            srcPrefetch &&
+            this._srcFetchAbort &&
+            !this._srcFetchAbort.signal.aborted &&
+            !queuedLoad.data &&
+            config.src &&
+            queuedLoad.src === config.src
+          ) {
+            this._reusablePrefetch = { abort: this._srcFetchAbort, promise: srcPrefetch, src: config.src };
+          }
+
+          this.load(queuedLoad);
+
+          return;
+        }
 
         if (config.data) {
           if (this._canvas) {
@@ -668,13 +701,13 @@ export class DotLottie {
     }
   }
 
-  private _invalidateAnimationLoad(): void {
+  private _invalidateAnimationLoad(keepFetch: AbortController | null = null): void {
     const previousFetch = this._srcFetchAbort;
 
     this._loadGeneration += 1;
     this._pendingLoad = null;
-    this._srcFetchAbort = null;
-    previousFetch?.abort();
+    this._srcFetchAbort = keepFetch;
+    if (previousFetch !== keepFetch) previousFetch?.abort();
   }
 
   private _loadFromSrc(src: string, prefetched?: Promise<string | ArrayBuffer> | null): void {
@@ -944,9 +977,26 @@ export class DotLottie {
    * @param config - Configuration for the new animation (all Config properties except canvas)
    */
   public load(config: Omit<Config, 'canvas'>): void {
-    if (this._dotLottieCore === null) return;
+    if (this._dotLottieCore === null) {
+      if (config.data || config.src) {
+        // Newest replacement wins. Abort the constructor fetch so it cannot
+        // commit the original animation after this returns.
+        this._queuedLoad = config;
+        // Keep the constructor fetch when the replacement asks for the same src.
+        if (config.data || config.src !== this._initialSrc) this._srcFetchAbort?.abort();
+      }
 
-    if (config.data || config.src) this._invalidateAnimationLoad();
+      return;
+    }
+
+    this._queuedLoad = null;
+
+    const reusable = this._reusablePrefetch;
+
+    this._reusablePrefetch = null;
+    const reuse = reusable && !config.data && config.src === reusable.src ? reusable : null;
+
+    if (config.data || config.src) this._invalidateAnimationLoad(reuse?.abort ?? null);
 
     this._stopAnimationLoop();
 
@@ -992,9 +1042,9 @@ export class DotLottie {
       }
     } else if (config.src) {
       if (this._canvas) {
-        this._loadFromSrc(config.src);
+        this._loadFromSrc(config.src, reuse?.promise);
       } else {
-        this._pendingLoad = { src: config.src };
+        this._pendingLoad = { src: config.src, dataPromise: reuse?.promise ?? null };
       }
     }
 
@@ -1177,6 +1227,8 @@ export class DotLottie {
       return;
     }
 
+    const frameId = this._animationFrameId;
+
     try {
       const dt = this._lastFrameTime !== null ? time - this._lastFrameTime : 0;
 
@@ -1194,7 +1246,10 @@ export class DotLottie {
         this._draw();
       }
 
-      this._animationFrameId = this._frameManager.requestAnimationFrame(this._boundAnimationLoop);
+      // Event listeners can stop or restart the loop during this frame.
+      if (this._animationFrameId === frameId) {
+        this._animationFrameId = this._frameManager.requestAnimationFrame(this._boundAnimationLoop);
+      }
     } catch (error) {
       console.error('Error in animation frame:', error);
 
@@ -1423,6 +1478,8 @@ export class DotLottie {
    * Stops playback, removes event listeners, and frees WASM memory. Call when the player is no longer needed.
    */
   public destroy(): void {
+    this._queuedLoad = null;
+    this._reusablePrefetch = null;
     this._invalidateAnimationLoad();
     this._stopAnimationLoop();
 
@@ -1471,7 +1528,7 @@ export class DotLottie {
    * Restarts frame rendering while maintaining the current playback state. Dispatches 'unfreeze' event.
    */
   public unfreeze(): void {
-    if (this._animationFrameId !== null) return;
+    if (!this._isFrozen) return;
 
     this._isFrozen = false;
 
