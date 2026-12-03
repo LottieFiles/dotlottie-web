@@ -77,7 +77,12 @@ export const useDotLottie = (config: DotLottieConfig): UseDotLottieReturn => {
         canvas,
       });
 
+      // The speed prop may change while the animation is still loading.
       dotLottieInstance.addEventListener('load', () => {
+        if (typeof config.speed === 'number') {
+          dotLottieInstance.setSpeed(config.speed);
+        }
+
         const themeData = config.themeData;
 
         if (themeData && !config.themeId) {
