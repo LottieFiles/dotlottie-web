@@ -593,6 +593,57 @@ describe.each([
     expect(load).not.toHaveBeenCalled();
   });
 
+  test.each([
+    { via: 'property', setSrc: (el: HTMLElement & { src?: string }, value: string) => (el.src = value) },
+    { via: 'attribute', setSrc: (el: HTMLElement, value: string) => el.setAttribute('src', value) },
+  ])('keeps the animationId when the src $via changes', async ({ setSrc }) => {
+    // eslint-disable-next-line no-secrets/no-secrets
+    const multiSrc = 'https://lottie.host/294b684d-d6b4-4116-ab35-85ef566d4379/VkGHcqcMUI.lottie';
+    const { element } = render(elementName, { src: multiSrc });
+
+    await vi.waitFor(
+      () => {
+        expect(element.dotLottie?.isLoaded).toBe(true);
+      },
+      { timeout: 10000 },
+    );
+
+    const dotLottie = element.dotLottie as DotLottie | DotLottieWorker;
+    const animationId = dotLottie.manifest?.animations[1]?.id as string;
+
+    expect(animationId).toBeDefined();
+
+    element.animationId = animationId;
+
+    await vi.waitFor(
+      () => {
+        expect(dotLottie.activeAnimationId).toBe(animationId);
+      },
+      { timeout: 10000 },
+    );
+
+    const load = vi.spyOn(dotLottie, 'load');
+    const onLoad = vi.fn();
+
+    dotLottie.addEventListener('load', onLoad);
+
+    const newSrc = `${multiSrc}?reload`;
+
+    setSrc(element, newSrc);
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledWith(expect.objectContaining({ src: newSrc, animationId }));
+
+    await vi.waitFor(
+      () => {
+        expect(onLoad).toHaveBeenCalled();
+      },
+      { timeout: 10000 },
+    );
+
+    expect(dotLottie.activeAnimationId).toBe(animationId);
+  });
+
   test('calls dotLottie.setBackgroundColor when background-color attribute changes', async () => {
     const { element, rerender } = render(elementName, {
       src,
