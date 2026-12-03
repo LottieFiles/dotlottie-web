@@ -1,5 +1,7 @@
 import { DotLottie } from '@lottiefiles/dotlottie-web';
 import { userEvent } from '@testing-library/user-event';
+import { tick } from 'svelte';
+import { fromStore, writable } from 'svelte/store';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { cleanup, render } from 'vitest-browser-svelte';
 
@@ -394,6 +396,40 @@ describe('DotLottieSvelte', () => {
     expect(dotLottie?.marker).toBe('');
   });
 
+  test('restores the full frame range when the marker prop is cleared', async () => {
+    const dotLottieRefCallback = vi.fn<(player: DotLottie) => void>();
+    const marker = writable<string | undefined>();
+    const markerValue = fromStore(marker);
+    render(DotLottieSvelte, {
+      src: dotLottieSrc,
+      dotLottieRefCallback,
+      get marker() {
+        return markerValue.current;
+      },
+    });
+
+    const player = await vi.waitFor(() => {
+      const instance = dotLottieRefCallback.mock.calls[0]?.[0];
+
+      if (!instance?.isLoaded) throw new Error('expected a loaded player');
+
+      return instance;
+    });
+    const fullRange = [0, player.totalFrames - 1];
+
+    marker.set('Marker_3');
+    await tick();
+
+    expect(player.marker).toBe('Marker_3');
+    expect(player.segment).not.toEqual(fullRange);
+
+    marker.set(undefined);
+    await tick();
+
+    expect(player.marker).toBe('');
+    expect(player.segment).toEqual(fullRange);
+  });
+
   test('playOnHover', async () => {
     const user = userEvent.setup();
     const onLoad = vi.fn();
@@ -645,6 +681,29 @@ describe('DotLottieSvelte', () => {
         speed: 2,
       }),
     );
+  });
+
+  test('applies the initial layout and marker props on load', async () => {
+    const onLoad = vi.fn();
+    const dotLottieRefCallback = vi.fn((player: DotLottie) => {
+      player.addEventListener('load', onLoad);
+    });
+
+    render(DotLottieSvelte, {
+      src: dotLottieSrc,
+      layout: { align: [0, 1], fit: 'cover' },
+      marker: 'Marker_1',
+      dotLottieRefCallback,
+    });
+
+    await vi.waitFor(() => {
+      expect(onLoad).toHaveBeenCalledTimes(1);
+    });
+
+    const dotLottie = dotLottieRefCallback.mock.calls[0]?.[0];
+
+    expect(dotLottie?.layout).toEqual({ align: [0, 1], fit: 'cover' });
+    expect(dotLottie?.marker).toBe('Marker_1');
   });
 
   test('calls dotLottie.setLayout when layout prop changes', async () => {
