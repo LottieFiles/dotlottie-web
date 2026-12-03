@@ -25,11 +25,16 @@ import { getDefaultDPR, getPointerPosition, handleOpenUrl, isElementInViewport, 
 import type { MethodParamsMap, MethodResultMap, RpcRequest, RpcResponse } from './types';
 import { WorkerManager } from './worker-manager';
 
+// Dedicated workers have no HTMLCanvasElement global.
+function isHTMLCanvas(canvas: unknown): canvas is HTMLCanvasElement {
+  return typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement;
+}
+
 function getCanvasSize(
   canvas: HTMLCanvasElement | OffscreenCanvas,
   devicePixelRatio: number,
 ): { height: number; width: number } {
-  if (typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement) {
+  if (isHTMLCanvas(canvas)) {
     const { height: clientHeight, width: clientWidth } = canvas.getBoundingClientRect();
 
     if (clientHeight !== 0 && clientWidth !== 0) {
@@ -213,10 +218,9 @@ export class DotLottieWorker {
    */
   public constructor(config: Config & { workerId?: string }) {
     if (config.canvas) {
-      const isHTMLCanvas = typeof HTMLCanvasElement !== 'undefined' && config.canvas instanceof HTMLCanvasElement;
       const isOffscreenCanvas = typeof OffscreenCanvas !== 'undefined' && config.canvas instanceof OffscreenCanvas;
 
-      if (!isHTMLCanvas && !isOffscreenCanvas) {
+      if (!isHTMLCanvas(config.canvas) && !isOffscreenCanvas) {
         throw new Error('Worker-based DotLottie requires HTMLCanvasElement or OffscreenCanvas');
       }
     }
@@ -461,7 +465,7 @@ export class DotLottieWorker {
 
     let offscreen: OffscreenCanvas;
 
-    if (typeof HTMLCanvasElement !== 'undefined' && this._canvas instanceof HTMLCanvasElement) {
+    if (isHTMLCanvas(this._canvas)) {
       const entry = canvasRegistry.get(this._canvas);
 
       if (entry && entry.workerId === this._workerId) {
@@ -629,10 +633,9 @@ export class DotLottieWorker {
    * @throws Error if trying to change canvas after instance is already created
    */
   public async setCanvas(canvas: HTMLCanvasElement | OffscreenCanvas): Promise<void> {
-    const isHTMLCanvas = typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement;
     const isOffscreenCanvas = typeof OffscreenCanvas !== 'undefined' && canvas instanceof OffscreenCanvas;
 
-    if (!isHTMLCanvas && !isOffscreenCanvas) {
+    if (!isHTMLCanvas(canvas) && !isOffscreenCanvas) {
       throw new Error('Worker-based DotLottie requires HTMLCanvasElement or OffscreenCanvas');
     }
 
@@ -928,10 +931,7 @@ export class DotLottieWorker {
     // worker runs after create even if its reply has not arrived yet.
 
     const canvas = this._canvas;
-    const entry =
-      typeof HTMLCanvasElement !== 'undefined' && canvas instanceof HTMLCanvasElement
-        ? canvasRegistry.get(canvas)
-        : undefined;
+    const entry = isHTMLCanvas(canvas) ? canvasRegistry.get(canvas) : undefined;
 
     this._retire();
 
