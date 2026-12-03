@@ -63,6 +63,36 @@ describe('DotLottieSvelte', () => {
     });
   });
 
+  test('fetches the src once on mount', async () => {
+    const realFetch = window.fetch;
+    const calls: Array<{ signal: AbortSignal | null | undefined; url: string }> = [];
+    const fetchSpy = vi.spyOn(window, 'fetch').mockImplementation(async (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+
+      calls.push({ url, signal: init?.signal });
+
+      return realFetch.call(window, input, init);
+    });
+    const dotLottieRefCallback = vi.fn<(player: DotLottie) => void>();
+
+    try {
+      render(DotLottieSvelte, { src: dotLottieSrc, dotLottieRefCallback });
+
+      await vi.waitFor(() => {
+        const instance = dotLottieRefCallback.mock.calls[0]?.[0];
+
+        if (!instance?.isLoaded) throw new Error('expected a loaded player');
+      });
+
+      const srcCalls = calls.filter((call) => call.url === dotLottieSrc);
+
+      expect(srcCalls).toHaveLength(1);
+      expect(srcCalls[0]?.signal?.aborted ?? false).toBe(false);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
   test('resets the segment when the segment prop is cleared', async () => {
     const dotLottieRefCallback = vi.fn<(player: DotLottie) => void>();
     const props = { src: dotLottieSrc, dotLottieRefCallback };

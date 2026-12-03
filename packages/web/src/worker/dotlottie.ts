@@ -200,7 +200,7 @@ export class DotLottieWorker {
 
   private _created: boolean = false;
 
-  private _creating: boolean = false;
+  private _creating: Promise<void> | null = null;
 
   private _retired: boolean = false;
 
@@ -463,7 +463,17 @@ export class DotLottieWorker {
     }
   }
 
-  private async _create(config: Config): Promise<void> {
+  private _create(config: Config): Promise<void> {
+    const creating = this._createInstance(config).finally(() => {
+      if (this._creating === creating) this._creating = null;
+    });
+
+    this._creating = creating;
+
+    return creating;
+  }
+
+  private async _createInstance(config: Config): Promise<void> {
     if (!this._canvas) {
       return;
     }
@@ -493,7 +503,6 @@ export class DotLottieWorker {
       offscreen = this._canvas;
     }
 
-    this._creating = true;
     const { instanceId } = await this._sendMessage(
       'create',
       {
@@ -505,9 +514,7 @@ export class DotLottieWorker {
         ...getCanvasSize(this._canvas, config.renderConfig?.devicePixelRatio || getDefaultDPR()),
       },
       [offscreen],
-    ).finally(() => {
-      this._creating = false;
-    });
+    );
 
     if (instanceId !== this._id) {
       throw new Error('Instance ID mismatch');
@@ -869,6 +876,10 @@ export class DotLottieWorker {
    * @returns Promise that resolves when animation has been loaded
    */
   public async load(config: Omit<Config, 'canvas'>): Promise<void> {
+    if (!this._created && this._creating) await this._creating;
+
+    if (this._retired) return;
+
     if (!this._created) {
       if (this._pendingConfig) {
         this._pendingConfig = {
