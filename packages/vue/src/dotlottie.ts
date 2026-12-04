@@ -81,6 +81,7 @@ export const DotLottieVue = defineComponent({
       volume,
     } = toRefs(props);
     let dotLottie: DotLottie | null = null;
+    let initialStateMachineId: string | undefined;
     const shouldAutoplay = computed(() => {
       let _shouldAutoplay = props.autoplay;
 
@@ -294,18 +295,39 @@ export const DotLottieVue = defineComponent({
 
     watch(
       () => stateMachineId?.value,
-      (newVal) => {
-        if (dotLottie?.isLoaded) {
+      (newVal, _oldVal, onCleanup) => {
+        const instance = dotLottie;
+
+        if (!instance) return;
+
+        const applyStateMachine = (): void => {
           if (typeof newVal === 'string' && newVal) {
-            const smLoaded = dotLottie.stateMachineLoad(newVal);
+            const smLoaded = instance.stateMachineLoad(newVal);
 
             if (smLoaded) {
-              dotLottie.stateMachineStart();
+              instance.stateMachineStart();
             }
           } else {
-            dotLottie.stateMachineStop();
+            instance.stateMachineStop();
           }
+        };
+
+        if (instance.isLoaded) {
+          applyStateMachine();
+
+          return;
         }
+
+        // The player already applies the constructor's state machine on load.
+        if (newVal === initialStateMachineId) return;
+
+        const onLoad = (): void => {
+          instance.removeEventListener('load', onLoad);
+          applyStateMachine();
+        };
+
+        instance.addEventListener('load', onLoad);
+        onCleanup(() => instance.removeEventListener('load', onLoad));
       },
     );
 
@@ -322,6 +344,7 @@ export const DotLottieVue = defineComponent({
     onMounted(() => {
       if (!canvas.value) return;
 
+      initialStateMachineId = stateMachineId?.value;
       dotLottie = new DotLottie({
         canvas: canvas.value,
         ...props,
