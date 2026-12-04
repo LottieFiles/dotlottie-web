@@ -9,6 +9,10 @@ type DeclaredConfig = Omit<Config, 'animationId' | 'canvas' | 'data' | 'src'>;
 export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> extends LitElement {
   private _animationId?: string;
 
+  private _src: Config['src'];
+
+  private _data: Config['data'];
+
   private _loop: Config['loop'];
 
   private _loopCount: Config['loopCount'];
@@ -55,10 +59,43 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
   }
 
   @property({ type: String })
-  public src: Config['src'];
+  public get src(): Config['src'] {
+    return this._src;
+  }
+
+  public set src(value: Config['src']) {
+    if (value === this._src) return;
+
+    this._src = value;
+
+    if (value && this.dotLottie) {
+      this.dotLottie.load({
+        ...this._declaredConfig(),
+        src: value,
+        data: this._data,
+      });
+    }
+  }
 
   @property({ type: String })
-  public data: Config['data'];
+  public get data(): Config['data'] {
+    return this._data;
+  }
+
+  public set data(value: Config['data']) {
+    if (value === this._data) return;
+
+    this._data = value;
+
+    if (value && this.dotLottie) {
+      this.dotLottie.load({
+        ...this._declaredConfig(),
+        src: this._src,
+        data: value,
+        animationId: this._animationId,
+      });
+    }
+  }
 
   @property({ type: Boolean })
   public get loop(): Config['loop'] {
@@ -295,31 +332,6 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
     this.dotLottie?.destroy();
     this.dotLottie = null;
     this.shadowRoot?.querySelector('canvas')?.remove();
-  }
-
-  public override attributeChangedCallback(name: string, old: string | null, value: string | null): void {
-    super.attributeChangedCallback(name, old, value);
-
-    if (!this.dotLottie || old === value) {
-      return;
-    }
-
-    if (name === 'src' && value) {
-      this.dotLottie.load({
-        ...this._declaredConfig(),
-        src: value,
-        data: this.data,
-      });
-    }
-
-    if (name === 'data' && value) {
-      this.dotLottie.load({
-        ...this._declaredConfig(),
-        src: this.src,
-        data: value,
-        animationId: this._animationId,
-      });
-    }
   }
 
   protected abstract _createDotLottieInstance(config: Config & { workerId?: string }): T;
