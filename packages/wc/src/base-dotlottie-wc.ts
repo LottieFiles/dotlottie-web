@@ -39,6 +39,10 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
 
   private _stateMachineId: Config['stateMachineId'];
 
+  private _initialStateMachineId: Config['stateMachineId'];
+
+  private _pendingStateMachineLoad: (() => void) | null = null;
+
   private _stateMachineConfig: Config['stateMachineConfig'];
 
   private _isPlayerReady(): boolean {
@@ -242,18 +246,28 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
     if (value === this._stateMachineId) return;
 
     this._stateMachineId = value;
+    this._clearPendingStateMachineLoad();
 
-    if (!this.dotLottie?.isLoaded) {
+    const instance = this.dotLottie;
+
+    if (!instance) return;
+
+    if (instance.isLoaded) {
+      this._applyStateMachine(instance, value);
+
       return;
     }
 
-    if (value) {
-      if (this.dotLottie.stateMachineLoad(value)) {
-        this.dotLottie.stateMachineStart();
-      }
-    } else {
-      this.dotLottie.stateMachineStop();
-    }
+    // The player already applies the constructor's state machine on load.
+    if ((value || '') === (this._initialStateMachineId || '')) return;
+
+    const onLoad = (): void => {
+      this._clearPendingStateMachineLoad();
+      this._applyStateMachine(instance, this._stateMachineId);
+    };
+
+    this._pendingStateMachineLoad = onLoad;
+    instance.addEventListener('load', onLoad);
   }
 
   @property({ type: Object })
@@ -287,6 +301,23 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
     }
   `;
 
+  private _applyStateMachine(instance: T, stateMachineId: Config['stateMachineId']): void {
+    if (stateMachineId) {
+      if (instance.stateMachineLoad(stateMachineId)) {
+        instance.stateMachineStart();
+      }
+    } else {
+      instance.stateMachineStop();
+    }
+  }
+
+  private _clearPendingStateMachineLoad(): void {
+    if (this._pendingStateMachineLoad) {
+      this.dotLottie?.removeEventListener('load', this._pendingStateMachineLoad);
+      this._pendingStateMachineLoad = null;
+    }
+  }
+
   private _declaredConfig(): DeclaredConfig {
     return {
       loop: this._loop,
@@ -312,6 +343,9 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
 
     this.shadowRoot?.appendChild(canvas);
 
+    this._clearPendingStateMachineLoad();
+    this._initialStateMachineId = this._stateMachineId;
+
     this.dotLottie = this._createDotLottieInstance({
       ...this._declaredConfig(),
       canvas,
@@ -329,6 +363,7 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
 
   public override disconnectedCallback(): void {
     super.disconnectedCallback();
+    this._clearPendingStateMachineLoad();
     this.dotLottie?.destroy();
     this.dotLottie = null;
     this.shadowRoot?.querySelector('canvas')?.remove();
