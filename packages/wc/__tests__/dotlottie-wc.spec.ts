@@ -838,6 +838,87 @@ describe.each([
     expect(stateMachineStart).toHaveBeenCalledTimes(1);
   });
 
+  test('applies the latest stateMachineId after the animation loads', async () => {
+    const { element } = render(elementName, { src: smSrc });
+
+    const dotLottie = element.dotLottie as DotLottie | DotLottieWorker;
+
+    expect(dotLottie.isLoaded).toBe(false);
+
+    const stateMachineLoad = vi.spyOn(dotLottie, 'stateMachineLoad');
+    const stateMachineStart = vi.spyOn(dotLottie, 'stateMachineStart');
+
+    element.stateMachineId = 'superseded';
+    element.stateMachineId = 'StateMachine1';
+
+    expect(dotLottie.isLoaded).toBe(false);
+    expect(stateMachineLoad).not.toHaveBeenCalled();
+
+    await vi.waitFor(() => {
+      expect(dotLottie.isLoaded).toBe(true);
+      expect(stateMachineLoad).toHaveBeenCalledTimes(1);
+      expect(stateMachineLoad).toHaveBeenCalledWith('StateMachine1');
+      expect(stateMachineStart).toHaveBeenCalledTimes(1);
+    });
+
+    await vi.waitFor(async () => {
+      expect(await dotLottie.stateMachineGetActiveId()).toBe('StateMachine1');
+    });
+  });
+
+  test('stops the initial state machine if stateMachineId is cleared before load', async () => {
+    const { element, rerender } = render(elementName, { src: smSrc, statemachineid: 'StateMachine1' });
+
+    const dotLottie = element.dotLottie as DotLottie | DotLottieWorker;
+
+    expect(dotLottie.isLoaded).toBe(false);
+
+    const stateMachineStop = vi.spyOn(dotLottie, 'stateMachineStop');
+
+    rerender({ src: smSrc });
+
+    expect(dotLottie.isLoaded).toBe(false);
+    expect(stateMachineStop).not.toHaveBeenCalled();
+
+    await vi.waitFor(() => {
+      expect(dotLottie.isLoaded).toBe(true);
+      expect(stateMachineStop).toHaveBeenCalledTimes(1);
+    });
+
+    await vi.waitFor(async () => {
+      expect(await dotLottie.stateMachineGetStatus()).toBe('Stopped');
+    });
+  });
+
+  test('leaves the initial stateMachineId to the player when restored before load', async () => {
+    const { element } = render(elementName, { src: smSrc, statemachineid: 'StateMachine1' });
+
+    const dotLottie = element.dotLottie as DotLottie | DotLottieWorker;
+
+    expect(dotLottie.isLoaded).toBe(false);
+
+    const stateMachineLoad = vi.spyOn(dotLottie, 'stateMachineLoad');
+    const stateMachineStart = vi.spyOn(dotLottie, 'stateMachineStart');
+    const stateMachineStop = vi.spyOn(dotLottie, 'stateMachineStop');
+
+    element.stateMachineId = 'other';
+    element.stateMachineId = 'StateMachine1';
+
+    await vi.waitFor(() => {
+      expect(dotLottie.isLoaded).toBe(true);
+    });
+
+    await vi.waitFor(async () => {
+      expect(await dotLottie.stateMachineGetActiveId()).toBe('StateMachine1');
+    });
+
+    const expectedPlayerCalls = elementName === 'dotlottie-wc' ? 1 : 0;
+
+    expect(stateMachineLoad).toHaveBeenCalledTimes(expectedPlayerCalls);
+    expect(stateMachineStart).toHaveBeenCalledTimes(expectedPlayerCalls);
+    expect(stateMachineStop).not.toHaveBeenCalled();
+  });
+
   test('calls stateMachineSetConfig when the stateMachineConfig property is set', async () => {
     const { element } = render(elementName, { src: smSrc });
 
