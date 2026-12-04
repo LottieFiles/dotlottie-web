@@ -544,6 +544,55 @@ describe.each([
     expect(load).not.toHaveBeenCalled();
   });
 
+  test('calls dotLottie.load when the src property is set', async () => {
+    const { element } = render(elementName, {});
+
+    await vi.waitFor(() => {
+      expect(element.dotLottie?.isReady).toBe(true);
+    });
+
+    const load = vi.spyOn(element.dotLottie as DotLottie | DotLottieWorker, 'load');
+
+    element.src = lottieSrc;
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledWith({
+      src: lottieSrc,
+    });
+
+    load.mockClear();
+
+    element.src = lottieSrc;
+
+    expect(load).not.toHaveBeenCalled();
+  });
+
+  test('calls dotLottie.load when the data property is set', async () => {
+    const { element } = render(elementName, {});
+
+    await vi.waitFor(() => {
+      expect(element.dotLottie?.isReady).toBe(true);
+    });
+
+    const load = vi.spyOn(element.dotLottie as DotLottie | DotLottieWorker, 'load');
+
+    // eslint-disable-next-line @typescript-eslint/promise-function-async
+    const lottieAnimationData = await fetch(lottieSrc).then((res) => res.json());
+
+    element.data = lottieAnimationData;
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load).toHaveBeenCalledWith({
+      data: lottieAnimationData,
+    });
+
+    load.mockClear();
+
+    element.data = lottieAnimationData;
+
+    expect(load).not.toHaveBeenCalled();
+  });
+
   test('calls dotLottie.setBackgroundColor when background-color attribute changes', async () => {
     const { element, rerender } = render(elementName, {
       src,
