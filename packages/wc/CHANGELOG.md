@@ -1,5 +1,23 @@
 # @lottiefiles/dotlottie-wc
 
+## 0.12.3
+### Patch Changes
+
+- 1b0ae71: fix: prevent duplicate canvases and leaked players when moving a web component between documents
+- 5cd0cbf: fix: reload the animation when `src` or `data` is set as a property, not only as an attribute
+- 1eb71e8: fix: apply `stateMachineId` and `stateMachineConfig` to the player when they are set as properties, not only as attributes
+- Updated dependencies [1f4aa63]
+- Updated dependencies [2e793a9]
+- Updated dependencies [6e99f07]
+- Updated dependencies [b91cd0c]
+- Updated dependencies [732ae76]
+- Updated dependencies [ab8d45f]
+- Updated dependencies [a44a4bc]
+- Updated dependencies [fbbfc4b]
+- Updated dependencies [c0e3dfd]
+- Updated dependencies [42421b1]
+  - @lottiefiles/dotlottie-web@0.84.0
+
 ## 0.12.2
 ### Patch Changes
 
