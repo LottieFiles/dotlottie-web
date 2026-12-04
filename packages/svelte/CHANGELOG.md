@@ -1,5 +1,26 @@
 # @lottiefiles/dotlottie-svelte
 
+## 0.12.3
+### Patch Changes
+
+- b57a470: Restore the full animation frame range when the segment prop is cleared.
+- b61e8ce: Restore the full playback range when the marker prop is cleared.
+- cda2375: Apply the current custom theme data when an animation finishes loading, including after reloads.
+- 93b68a7: Preserve hover-only playback when the animation source or data changes.
+- 682dc77: Apply the initial `layout` and `marker` props when the animation first loads.
+- 4c9a94a: Apply updates to `stateMachineId` made while the animation is loading once the player emits its load event.
+- Updated dependencies [1f4aa63]
+- Updated dependencies [2e793a9]
+- Updated dependencies [6e99f07]
+- Updated dependencies [b91cd0c]
+- Updated dependencies [732ae76]
+- Updated dependencies [ab8d45f]
+- Updated dependencies [a44a4bc]
+- Updated dependencies [fbbfc4b]
+- Updated dependencies [c0e3dfd]
+- Updated dependencies [42421b1]
+  - @lottiefiles/dotlottie-web@0.84.0
+
 ## 0.12.2
 ### Patch Changes
 
