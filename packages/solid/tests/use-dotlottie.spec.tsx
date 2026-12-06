@@ -7,14 +7,33 @@ vi.mock('@lottiefiles/dotlottie-web', () => ({
   DotLottie: class extends EventTarget {
     isLoaded = false;
     isReady = false;
+    backgroundColor = '';
+    setBackgroundColor = vi.fn((color: string) => {
+      this.backgroundColor = color;
+    });
     setLayout = vi.fn();
     setSegment = vi.fn();
     setMarker = vi.fn();
     resetSegment = vi.fn();
     destroy = vi.fn();
+    speed = 1;
+    setSpeed = vi.fn();
+    renderConfig: { freezeOnOffscreen?: boolean; devicePixelRatio?: number } = { freezeOnOffscreen: true };
     setThemeData = vi.fn();
+    stateMachineLoad = vi.fn(() => true);
+    stateMachineStart = vi.fn(() => true);
     stateMachineStop = vi.fn();
     stateMachineSetConfig = vi.fn();
+    // Same contract as the player: an omitted freezeOnOffscreen keeps the current value.
+    setRenderConfig(config: { freezeOnOffscreen?: boolean; devicePixelRatio?: number }): void {
+      const previous = this.renderConfig.freezeOnOffscreen ?? true;
+
+      this.renderConfig = {
+        ...this.renderConfig,
+        ...config,
+        freezeOnOffscreen: config.freezeOnOffscreen ?? previous,
+      };
+    }
   },
 }));
 
@@ -46,6 +65,36 @@ it('resets the segment when the segment prop is cleared', () => {
 
     setSegment(undefined);
     expect(resetSegment).toHaveBeenCalledTimes(1);
+  } finally {
+    dispose();
+  }
+});
+
+it('applies a speed changed while the animation is loading once it loads', () => {
+  const { dispose, dotLottie, setSpeed } = createRoot((dispose) => {
+    const [speed, setSpeed] = createSignal(1);
+    const { dotLottie, setCanvasRef } = useDotLottie({
+      get speed() {
+        return speed();
+      },
+    });
+
+    setCanvasRef({ addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as HTMLCanvasElement);
+
+    return { dispose, dotLottie, setSpeed };
+  });
+
+  try {
+    const player = dotLottie();
+    if (!player) throw new Error('expected a player instance');
+
+    Object.assign(player, { isLoaded: false });
+    setSpeed(2);
+
+    Object.assign(player, { isLoaded: true });
+    (player as unknown as EventTarget).dispatchEvent(new Event('load'));
+
+    expect(player.setSpeed).toHaveBeenLastCalledWith(2);
   } finally {
     dispose();
   }
@@ -173,6 +222,36 @@ it('applies the current custom theme on initial load and after a reload', () => 
   }
 });
 
+it('restores freezeOnOffscreen when a later renderConfig omits it', () => {
+  const [renderConfig, setRenderConfig] = createSignal<Config['renderConfig']>({ freezeOnOffscreen: false });
+  const { dispose, dotLottie } = createRoot((dispose) => {
+    const player = useDotLottie({
+      get renderConfig() {
+        return renderConfig();
+      },
+    });
+
+    player.setCanvasRef({ addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as HTMLCanvasElement);
+
+    return { dispose, dotLottie: player.dotLottie };
+  });
+
+  try {
+    const player = dotLottie();
+
+    if (!player) throw new Error('expected a player instance');
+
+    expect(player.renderConfig.freezeOnOffscreen).toBe(false);
+
+    setRenderConfig({ devicePixelRatio: 0.5 });
+
+    expect(player.renderConfig.freezeOnOffscreen).toBe(true);
+    expect(player.renderConfig.devicePixelRatio).toBe(0.5);
+  } finally {
+    dispose();
+  }
+});
+
 it('preserves the selected theme when custom theme data is also supplied', () => {
   const { dispose, dotLottie } = createRoot((dispose) => {
     const player = useDotLottie({
@@ -192,6 +271,89 @@ it('preserves the selected theme when custom theme data is also supplied', () =>
     (player as unknown as EventTarget).dispatchEvent(new Event('load'));
 
     expect(player.setThemeData).not.toHaveBeenCalled();
+  } finally {
+    dispose();
+  }
+});
+
+it('applies a stateMachineId changed while the animation is loading once it loads', () => {
+  const [stateMachineId, setStateMachineId] = createSignal<string | undefined>();
+  const { dispose, dotLottie } = createRoot((dispose) => {
+    const player = useDotLottie({
+      get stateMachineId() {
+        return stateMachineId();
+      },
+    });
+
+    player.setCanvasRef(new EventTarget() as HTMLCanvasElement);
+    return { dispose, dotLottie: player.dotLottie };
+  });
+
+  try {
+    const player = dotLottie();
+    if (!player) throw new Error('expected a player instance');
+
+    setStateMachineId('superseded');
+    setStateMachineId('StateMachine1');
+    expect(player.stateMachineLoad).not.toHaveBeenCalled();
+
+    Object.assign(player, { isLoaded: true });
+    (player as unknown as EventTarget).dispatchEvent(new Event('load'));
+
+    expect(player.stateMachineLoad).toHaveBeenCalledExactlyOnceWith('StateMachine1');
+    expect(player.stateMachineStart).toHaveBeenCalledOnce();
+  } finally {
+    dispose();
+  }
+});
+
+it('leaves the initial stateMachineId to the player on load', () => {
+  const { dispose, dotLottie } = createRoot((dispose) => {
+    const player = useDotLottie({ stateMachineId: 'StateMachine1' });
+
+    player.setCanvasRef(new EventTarget() as HTMLCanvasElement);
+    return { dispose, dotLottie: player.dotLottie };
+  });
+
+  try {
+    const player = dotLottie();
+    if (!player) throw new Error('expected a player instance');
+
+    Object.assign(player, { isLoaded: true });
+    (player as unknown as EventTarget).dispatchEvent(new Event('load'));
+
+    expect(player.stateMachineLoad).not.toHaveBeenCalled();
+    expect(player.stateMachineStop).not.toHaveBeenCalled();
+  } finally {
+    dispose();
+  }
+});
+
+it('clears backgroundColor when the prop is removed', () => {
+  const { dispose, dotLottie, setBackgroundColor } = createRoot((dispose) => {
+    const [backgroundColor, setBackgroundColor] = createSignal<Config['backgroundColor']>();
+    const { dotLottie, setCanvasRef } = useDotLottie({
+      get backgroundColor() {
+        return backgroundColor();
+      },
+    });
+
+    setCanvasRef({ addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as HTMLCanvasElement);
+
+    return { dispose, dotLottie, setBackgroundColor };
+  });
+
+  try {
+    const player = dotLottie();
+    if (!player) throw new Error('expected a player instance');
+
+    Object.assign(player, { isLoaded: true });
+
+    setBackgroundColor('#ff0000');
+    expect(player.setBackgroundColor).toHaveBeenLastCalledWith('#ff0000');
+
+    setBackgroundColor(undefined);
+    expect(player.setBackgroundColor).toHaveBeenLastCalledWith('');
   } finally {
     dispose();
   }

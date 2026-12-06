@@ -15,11 +15,14 @@ export class WorkerManager {
   // RPC request id → handler for the matching reply
   private readonly _rpcHandlers = new Map<string, WorkerMessageHandler>();
 
+  public constructor(private readonly _initializeWorker: (worker: Worker) => void) {}
+
   public getWorker(workerId: string): Worker {
     let worker = this._workers.get(workerId);
 
     if (!worker) {
       worker = new DotLottieWebWorker();
+      this._initializeWorker(worker);
       worker.addEventListener('message', this._routeMessage);
       this._workers.set(workerId, worker);
     }
