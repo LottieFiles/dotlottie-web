@@ -2993,7 +2993,8 @@ describe.each([
       expect(dotLottie.activeAnimationId).toBe('yummy');
     });
 
-    test('emits loadError for an unknown animationId', async () => {
+    test('falls back to the default animation for an unknown animationId', async () => {
+      const onLoad = vi.fn();
       const onLoadError = vi.fn();
 
       dotLottie = new DotLottie({
@@ -3002,11 +3003,43 @@ describe.each([
         animationId: 'invalid',
       });
 
+      dotLottie.addEventListener('load', onLoad);
       dotLottie.addEventListener('loadError', onLoadError);
 
-      await vi.waitFor(() => expect(onLoadError).toHaveBeenCalledTimes(1), {
+      await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(1), {
         timeout: 10000,
       });
+
+      expect(onLoadError).not.toHaveBeenCalled();
+      expect(dotLottie.activeAnimationId).toBe('anger');
+    });
+
+    test('loads the default animation when changing to a file without the animationId', async () => {
+      const onLoad = vi.fn();
+      const onLoadError = vi.fn();
+
+      dotLottie = new DotLottie({
+        canvas,
+        src: multiAnimationSrc,
+        animationId: 'wink',
+      });
+
+      dotLottie.addEventListener('load', onLoad);
+      dotLottie.addEventListener('loadError', onLoadError);
+
+      await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(1), {
+        timeout: 10000,
+      });
+
+      expect(dotLottie.activeAnimationId).toBe('wink');
+
+      dotLottie.load({ src, animationId: 'wink' });
+
+      await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(2), {
+        timeout: 10000,
+      });
+
+      expect(onLoadError).not.toHaveBeenCalled();
     });
   });
 
