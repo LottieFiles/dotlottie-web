@@ -41,6 +41,20 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
 
   private _stateMachineConfig: Config['stateMachineConfig'];
 
+  private _stateMachineIdPending = false;
+
+  private _applyStateMachineId(): void {
+    const value = this._stateMachineId;
+
+    if (value) {
+      if (this.dotLottie?.stateMachineLoad(value)) {
+        this.dotLottie.stateMachineStart();
+      }
+    } else {
+      this.dotLottie?.stateMachineStop();
+    }
+  }
+
   private _isPlayerReady(): boolean {
     return this.dotLottie?.isReady ?? false;
   }
@@ -244,16 +258,14 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
     this._stateMachineId = value;
 
     if (!this.dotLottie?.isLoaded) {
+      // Applied by the 'load' listener once the animation finishes loading.
+      this._stateMachineIdPending = true;
+
       return;
     }
 
-    if (value) {
-      if (this.dotLottie.stateMachineLoad(value)) {
-        this.dotLottie.stateMachineStart();
-      }
-    } else {
-      this.dotLottie.stateMachineStop();
-    }
+    this._stateMachineIdPending = false;
+    this._applyStateMachineId();
   }
 
   @property({ type: Object })
@@ -319,6 +331,14 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
       data: this.data,
       animationId: this._animationId,
       workerId: this.workerId,
+    });
+
+    this._stateMachineIdPending = false;
+    this.dotLottie.addEventListener('load', () => {
+      if (!this._stateMachineIdPending) return;
+
+      this._stateMachineIdPending = false;
+      this._applyStateMachineId();
     });
   }
 
