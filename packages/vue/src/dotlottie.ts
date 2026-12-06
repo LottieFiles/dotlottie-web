@@ -127,8 +127,8 @@ export const DotLottieVue = defineComponent({
     watch(
       () => backgroundColor?.value,
       (newVal) => {
-        if (dotLottie && typeof newVal !== 'undefined') {
-          dotLottie.setBackgroundColor(newVal);
+        if (dotLottie) {
+          dotLottie.setBackgroundColor(newVal ?? '');
         }
       },
     );
