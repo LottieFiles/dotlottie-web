@@ -37,6 +37,10 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
 
   private _themeId: Config['themeId'];
 
+  private _themeData?: string;
+
+  private _layout: Config['layout'];
+
   private _stateMachineId: Config['stateMachineId'];
 
   private _stateMachineConfig: Config['stateMachineConfig'];
@@ -231,6 +235,27 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
   }
 
   @property({ type: String })
+  public get themeData(): string | undefined {
+    return this._themeData;
+  }
+
+  public set themeData(value: string | undefined) {
+    this._themeData = value;
+    this.dotLottie?.setThemeData(value ?? '');
+  }
+
+  // Read is not delegated: the worker proxy only mirrors the layout after a round trip.
+  @property({ type: Object })
+  public get layout(): Config['layout'] {
+    return this._layout;
+  }
+
+  public set layout(value: Config['layout']) {
+    this._layout = value;
+    this.dotLottie?.setLayout({ fit: 'contain', align: [0.5, 0.5], ...value });
+  }
+
+  @property({ type: String })
   public workerId?: string;
 
   @property({ type: String })
@@ -300,6 +325,7 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
       renderConfig: this._renderConfig,
       useFrameInterpolation: this._useFrameInterpolation,
       themeId: this._themeId,
+      layout: this._layout,
       backgroundColor: this._backgroundColor,
       stateMachineConfig: this._stateMachineConfig,
       stateMachineId: this._stateMachineId,
@@ -319,6 +345,13 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
       data: this.data,
       animationId: this._animationId,
       workerId: this.workerId,
+    });
+
+    // The core clears theme data on every load, so re-apply it after each one.
+    this.dotLottie.addEventListener('load', () => {
+      if (this._themeData && !this._themeId) {
+        this.dotLottie?.setThemeData(this._themeData);
+      }
     });
   }
 

@@ -857,4 +857,64 @@ describe.each([
     expect(stateMachineSetConfig).toHaveBeenCalledWith(config);
     expect(element.stateMachineConfig).toEqual(config);
   });
+
+  test('calls setLayout when the layout property is set and applies it to the initial load', async () => {
+    const { element } = render(elementName, { src });
+
+    const dotLottie = element.dotLottie as DotLottie | DotLottieWorker;
+
+    await vi.waitFor(() => {
+      expect(dotLottie.isLoaded).toBe(true);
+    });
+
+    const setLayout = vi.spyOn(dotLottie, 'setLayout');
+
+    element.layout = { fit: 'cover', align: [0, 1] };
+
+    expect(setLayout).toHaveBeenCalledTimes(1);
+    expect(setLayout).toHaveBeenCalledWith({ fit: 'cover', align: [0, 1] });
+    expect(element.layout).toEqual({ fit: 'cover', align: [0, 1] });
+  });
+
+  test('passes a layout set before connecting to the player config', async () => {
+    const element = document.createElement(elementName) as DotLottieWC | DotLottieWorkerWC;
+
+    element.layout = { fit: 'fill', align: [0, 0] };
+    element.setAttribute('src', src);
+    document.body.appendChild(element);
+
+    const dotLottie = element.dotLottie as DotLottie | DotLottieWorker;
+
+    await vi.waitFor(() => {
+      expect(dotLottie.isLoaded).toBe(true);
+    });
+
+    expect(dotLottie.layout).toEqual({ fit: 'fill', align: [0, 0] });
+  });
+
+  test('calls setThemeData when the themeData property is set and re-applies it after a load', async () => {
+    const { element } = render(elementName, { src });
+
+    const dotLottie = element.dotLottie as DotLottie | DotLottieWorker;
+
+    await vi.waitFor(() => {
+      expect(dotLottie.isLoaded).toBe(true);
+    });
+
+    const setThemeData = vi.spyOn(dotLottie, 'setThemeData');
+    const themeData = JSON.stringify({ rules: [] });
+
+    element.themeData = themeData;
+
+    expect(setThemeData).toHaveBeenCalledTimes(1);
+    expect(setThemeData).toHaveBeenCalledWith(themeData);
+    expect(element.themeData).toBe(themeData);
+
+    setThemeData.mockClear();
+    element.src = lottieSrc;
+
+    await vi.waitFor(() => {
+      expect(setThemeData).toHaveBeenCalledWith(themeData);
+    });
+  });
 });
