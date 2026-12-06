@@ -256,12 +256,10 @@ export const useDotLottie = (config: DotLottieConfig): UseDotLottieReturn => {
 
     if (!dotLottieInstance) return;
 
-    if (
-      typeof config.backgroundColor === 'string' &&
-      config.backgroundColor !== dotLottieInstance.backgroundColor &&
-      dotLottieInstance.isLoaded
-    ) {
-      dotLottieInstance.setBackgroundColor(config.backgroundColor);
+    const backgroundColor = config.backgroundColor ?? '';
+
+    if (backgroundColor !== dotLottieInstance.backgroundColor && dotLottieInstance.isLoaded) {
+      dotLottieInstance.setBackgroundColor(backgroundColor);
     }
   });
   // layout
