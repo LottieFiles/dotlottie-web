@@ -361,6 +361,32 @@ export const DotLottieVue = defineComponent({
         }
       });
 
+      // The setters are no-ops until the animation has loaded, so a prop changed while
+      // loading would be dropped. Re-apply the current values once loaded.
+      instance.addEventListener('load', () => {
+        if (typeof speed?.value === 'number') instance.setSpeed(speed.value);
+        if (typeof mode?.value !== 'undefined') instance.setMode(mode.value);
+        if (typeof loop?.value !== 'undefined') instance.setLoop(loop.value);
+        if (typeof loopCount?.value !== 'undefined') instance.setLoopCount(loopCount.value);
+        if (typeof useFrameInterpolation?.value !== 'undefined') {
+          instance.setUseFrameInterpolation(useFrameInterpolation.value);
+        }
+
+        if (backgroundColor?.value) instance.setBackgroundColor(backgroundColor.value);
+
+        const [startFrame, endFrame] = segment?.value ?? [];
+
+        if (typeof startFrame === 'number' && typeof endFrame === 'number') {
+          instance.setSegment(startFrame, endFrame);
+        }
+
+        if (themeId?.value) instance.setTheme(themeId.value);
+
+        if (animationId?.value && animationId.value !== instance.activeAnimationId) {
+          instance.loadAnimation(animationId.value);
+        }
+      });
+
       if (playOnHover?.value) {
         canvas.value.addEventListener('mouseenter', hoverHandler);
         canvas.value.addEventListener('mouseleave', hoverHandler);

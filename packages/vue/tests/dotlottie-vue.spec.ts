@@ -236,3 +236,41 @@ describe('DotLottieVue backgroundColor', () => {
     expect(player.backgroundColor).toBe('');
   });
 });
+
+describe('DotLottieVue props changed before load', () => {
+  test('applies prop changes made before the animation has loaded', async () => {
+    const props = reactive<{
+      backgroundColor?: string;
+      loop?: boolean;
+      mode?: 'forward' | 'reverse' | 'bounce' | 'reverse-bounce';
+      segment?: [number, number];
+      speed?: number;
+      src: string;
+      useFrameInterpolation?: boolean;
+    }>({ src: dotLottieSrc });
+    const { instance } = mount(props);
+
+    // Props change while the player is still loading, when the setters are no-ops.
+    expect(instance().isLoaded).toBe(false);
+
+    props.speed = 2;
+    props.loop = true;
+    props.mode = 'reverse';
+    props.segment = [5, 20];
+    props.useFrameInterpolation = false;
+    props.backgroundColor = '#ff0000ff';
+    await nextTick();
+    expect(instance().isLoaded).toBe(false);
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+
+    await vi.waitFor(() => {
+      expect(instance().speed).toBe(2);
+      expect(instance().loop).toBe(true);
+      expect(instance().mode).toBe('reverse');
+      expect(instance().segment).toEqual([5, 20]);
+      expect(instance().useFrameInterpolation).toBe(false);
+      expect(instance().backgroundColor).toBe('#ff0000ff');
+    });
+  });
+});
