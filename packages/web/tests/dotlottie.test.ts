@@ -871,6 +871,58 @@ describe.each([
       expect(signal?.aborted).toBe(true);
     });
 
+    // The worker case needs a workerId nothing else has used; see worker.test.ts.
+    (isWorker ? test.skip : test)(
+      'load() before ready replaces the constructor animation',
+      async () => {
+        const loadedManifest: boolean[] = [];
+
+        dotLottie = new DotLottie({
+          canvas,
+          src: jsonSrc,
+        });
+        dotLottie.addEventListener('load', () => {
+          loadedManifest.push(dotLottie.manifest !== null);
+        });
+        dotLottie.load({ src });
+
+        await vi.waitFor(
+          () => {
+            expect(dotLottie.manifest).not.toBeNull();
+          },
+          { timeout: 15000 },
+        );
+
+        expect(loadedManifest).toEqual([true]);
+      },
+      20000,
+    );
+
+    // Wrappers call load() at mount with the src the constructor already prefetches.
+    (isWorker ? test.skip : test)(
+      'load() before ready with the constructor src keeps the prefetch',
+      async () => {
+        const fetchSpy = vi.spyOn(window, 'fetch');
+
+        fetchSpy.mockClear();
+
+        const onLoad = vi.fn();
+
+        dotLottie = new DotLottie({ canvas, src });
+        dotLottie.addEventListener('load', onLoad);
+        dotLottie.load({ src });
+
+        await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(1), { timeout: 15000 });
+
+        const calls = fetchSpy.mock.calls.filter(([input]) => input === src);
+
+        expect(calls).toHaveLength(1);
+        expect((calls[0]?.[1] as RequestInit | undefined)?.signal?.aborted).toBe(false);
+        expect(dotLottie.manifest).not.toBeNull();
+      },
+      20000,
+    );
+
     test('loads lottie json file', async () => {
       const onLoad = vi.fn();
 
@@ -3275,6 +3327,53 @@ describe.each([
 
       expect(dotLottie.isFrozen).toBe(false);
     });
+  });
+
+  test('preserves disabled offscreen freezing when updating autoResize', async () => {
+    canvas.style.position = 'fixed';
+    canvas.style.left = '-10000px';
+
+    dotLottie = new DotLottie({
+      canvas,
+      src: jsonSrc,
+      autoplay: true,
+      loop: true,
+    });
+
+    await vi.waitFor(() => {
+      expect(dotLottie.isFrozen).toBe(true);
+    });
+
+    await dotLottie.setRenderConfig({ freezeOnOffscreen: false });
+    expect(dotLottie.isFrozen).toBe(false);
+
+    await dotLottie.setRenderConfig({ autoResize: false });
+    expect(dotLottie.renderConfig.autoResize).toBe(false);
+    expect(dotLottie.isFrozen).toBe(false);
+    expect(dotLottie.renderConfig.freezeOnOffscreen).toBe(false);
+
+    await dotLottie.setRenderConfig({ freezeOnOffscreen: true });
+    expect(dotLottie.isFrozen).toBe(true);
+  });
+
+  test('keeps a manual freeze across freezeOnOffscreen with setRenderConfig partial updates', async () => {
+    dotLottie = new DotLottie({
+      canvas,
+      src: jsonSrc,
+      autoplay: true,
+      loop: true,
+      renderConfig: { freezeOnOffscreen: false },
+    });
+
+    await vi.waitFor(() => {
+      expect(dotLottie.isPlaying).toBe(true);
+    });
+
+    await dotLottie.freeze();
+    expect(dotLottie.isFrozen).toBe(true);
+
+    await dotLottie.setRenderConfig({ autoResize: false });
+    expect(dotLottie.isFrozen).toBe(true);
   });
 
   // setRenderConfig() before load observes the canvas early, so the observer's only "not visible" entry arrives

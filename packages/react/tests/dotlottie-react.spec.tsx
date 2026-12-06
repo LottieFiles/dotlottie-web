@@ -952,9 +952,9 @@ describe.each([
       expect(setRenderConfig).toHaveBeenCalledTimes(2);
     });
 
-    expect(setRenderConfig).toHaveBeenCalledWith({});
+    expect(setRenderConfig).toHaveBeenCalledWith({ freezeOnOffscreen: true });
 
-    // Falls back to the default values
+    // Falls back to the default values, including freezeOnOffscreen
     expect(dotLottie?.renderConfig).toEqual(defaultRenderConfig);
   });
 
@@ -1162,6 +1162,49 @@ describe.each([
       expect(stateMachineStop).toHaveBeenCalledTimes(1);
     });
   });
+
+  test.skipIf(instanceType === DotLottieWorker)(
+    'applies the latest stateMachineId after the animation loads',
+    async () => {
+      const src = new URL('pending-sm.lottie', smSrc).href;
+      const response = await fetch(smSrc);
+      const pending = Promise.withResolvers<Response>();
+      const originalFetch = globalThis.fetch;
+      const fetchSpy = vi
+        .spyOn(globalThis, 'fetch')
+        .mockImplementation((input, init) => (input === src ? pending.promise : originalFetch(input, init)));
+      const dotLottieRefCallback = vi.fn();
+
+      try {
+        const { rerender } = await render(<Component src={src} dotLottieRefCallback={dotLottieRefCallback} />);
+
+        await vi.waitFor(() => {
+          expect(fetchSpy).toHaveBeenCalledWith(src, expect.anything());
+        });
+
+        const dotLottie: unknown = dotLottieRefCallback.mock.calls[0]?.[0];
+        if (!(dotLottie instanceof DotLottie)) throw new Error('Expected a DotLottie instance');
+        const stateMachineLoad = vi.spyOn(dotLottie, 'stateMachineLoad');
+        const stateMachineStart = vi.spyOn(dotLottie, 'stateMachineStart');
+
+        await rerender(<Component src={src} stateMachineId="superseded" dotLottieRefCallback={dotLottieRefCallback} />);
+        await rerender(
+          <Component src={src} stateMachineId="StateMachine1" dotLottieRefCallback={dotLottieRefCallback} />,
+        );
+        expect(dotLottie.isLoaded).toBe(false);
+        expect(stateMachineLoad).not.toHaveBeenCalled();
+
+        pending.resolve(response);
+        await vi.waitFor(() => {
+          expect(stateMachineLoad).toHaveBeenCalledExactlyOnceWith('StateMachine1');
+          expect(stateMachineStart).toHaveReturnedWith(true);
+        });
+      } finally {
+        pending.resolve(response);
+        fetchSpy.mockRestore();
+      }
+    },
+  );
 
   test('calls stateMachineSetConfig when stateMachineConfig prop changes', async () => {
     const dotLottieRefCallback = vi.fn();

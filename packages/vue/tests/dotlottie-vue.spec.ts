@@ -132,6 +132,30 @@ describe('DotLottieVue useFrameInterpolation', () => {
   });
 });
 
+describe('DotLottieVue renderConfig', () => {
+  test('restores freezeOnOffscreen when a later renderConfig omits it', async () => {
+    const props = reactive<{
+      src: string;
+      renderConfig: { freezeOnOffscreen?: boolean; devicePixelRatio?: number };
+    }>({
+      src: lottieSrc,
+      renderConfig: { freezeOnOffscreen: false },
+    });
+    const { instance } = mount(props);
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+    expect(instance().renderConfig.freezeOnOffscreen).toBe(false);
+
+    props.renderConfig = { devicePixelRatio: 0.5 };
+    await nextTick();
+
+    await vi.waitFor(() => {
+      expect(instance().renderConfig.freezeOnOffscreen).toBe(true);
+    });
+    expect(instance().renderConfig.devicePixelRatio).toBe(0.5);
+  });
+});
+
 describe('DotLottieVue speed', () => {
   test('resets playback speed when the speed prop is removed', async () => {
     const props = reactive<{ src: string; speed?: number }>({ src: lottieSrc, speed: 2 });
@@ -144,5 +168,71 @@ describe('DotLottieVue speed', () => {
     await nextTick();
 
     expect(instance().speed).toBe(1);
+  });
+});
+
+describe('DotLottieVue stateMachineId', () => {
+  test('applies the latest stateMachineId after the animation loads', async () => {
+    // eslint-disable-next-line node/no-unsupported-features/node-builtins
+    const smSrc = new URL('../../../fixtures/sm.lottie', import.meta.url).href;
+    // eslint-disable-next-line node/no-unsupported-features/node-builtins
+    const src = new URL('pending-sm.lottie', smSrc).href;
+    const response = await fetch(smSrc);
+    const pending = Promise.withResolvers<Response>();
+    const originalFetch = globalThis.fetch;
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async (input, init) => (input === src ? pending.promise : originalFetch(input, init)));
+
+    try {
+      const props = reactive<{ src: string; stateMachineId?: string }>({ src });
+      const { instance } = mount(props);
+
+      await vi.waitFor(() => {
+        expect(fetchSpy).toHaveBeenCalledWith(src, expect.anything());
+      });
+
+      const stateMachineLoad = vi.spyOn(instance(), 'stateMachineLoad');
+      const stateMachineStart = vi.spyOn(instance(), 'stateMachineStart');
+
+      props.stateMachineId = 'superseded';
+      await nextTick();
+      props.stateMachineId = 'StateMachine1';
+      await nextTick();
+      expect(instance().isLoaded).toBe(false);
+      expect(stateMachineLoad).not.toHaveBeenCalled();
+
+      pending.resolve(response);
+      await vi.waitFor(() => {
+        expect(stateMachineLoad).toHaveBeenCalledExactlyOnceWith('StateMachine1');
+        expect(stateMachineStart).toHaveReturnedWith(true);
+      });
+    } finally {
+      pending.resolve(response);
+      fetchSpy.mockRestore();
+    }
+  });
+});
+
+describe('DotLottieVue backgroundColor', () => {
+  test('clears backgroundColor when the prop is removed', async () => {
+    const props = reactive<{ src: string; backgroundColor?: string }>({
+      src: dotLottieSrc,
+      backgroundColor: '#ff0000',
+    });
+    const { instance } = mount(props);
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+
+    const player = instance();
+    const setBackgroundColor = vi.spyOn(player, 'setBackgroundColor');
+
+    expect(player.backgroundColor).toBe('#ff0000');
+
+    props.backgroundColor = undefined;
+    await nextTick();
+
+    expect(setBackgroundColor).toHaveBeenCalledWith('');
+    expect(player.backgroundColor).toBe('');
   });
 });
