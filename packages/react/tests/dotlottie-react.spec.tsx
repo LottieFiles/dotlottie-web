@@ -293,6 +293,48 @@ describe.each([
     });
   });
 
+  test('applies prop changes made before the animation has loaded', async () => {
+    const dotLottieRefCallback = vi.fn();
+    const setLoopCount = vi.spyOn(instanceType.prototype, 'setLoopCount');
+
+    const { rerender } = await render(<Component src={dotLottieSrc} dotLottieRefCallback={dotLottieRefCallback} />);
+
+    const dotLottie = dotLottieRefCallback.mock.calls[0]?.[0];
+
+    // Props change while the player is still loading, when the setters are no-ops.
+    expect(dotLottie?.isLoaded).toBe(false);
+
+    rerender(
+      <Component
+        src={dotLottieSrc}
+        speed={2}
+        loop
+        mode="reverse"
+        loopCount={3}
+        segment={[5, 20]}
+        useFrameInterpolation={false}
+        backgroundColor="#ff0000ff"
+        dotLottieRefCallback={dotLottieRefCallback}
+      />,
+    );
+
+    await vi.waitFor(() => {
+      expect(dotLottie?.isLoaded).toBe(true);
+    });
+
+    await vi.waitFor(() => {
+      expect(dotLottie?.speed).toBe(2);
+      expect(dotLottie?.loop).toBe(true);
+      expect(dotLottie?.mode).toBe('reverse');
+      expect(dotLottie?.segment).toEqual([5, 20]);
+      expect(dotLottie?.useFrameInterpolation).toBe(false);
+      expect(dotLottie?.backgroundColor).toBe('#ff0000ff');
+    });
+
+    expect(setLoopCount).toHaveBeenLastCalledWith(3);
+    setLoopCount.mockRestore();
+  });
+
   test('applies the volume prop and its changes', async () => {
     const dotLottieRefCallback = vi.fn();
 
