@@ -819,6 +819,28 @@ describe.each([
     expect(stateMachineStop).toHaveBeenCalledTimes(1);
   });
 
+  test('applies a stateMachineId set before the animation has loaded once it loads', async () => {
+    const { element } = render(elementName, { src: smSrc });
+
+    const dotLottie = element.dotLottie as DotLottie | DotLottieWorker;
+
+    expect(dotLottie.isLoaded).toBe(false);
+
+    const stateMachineLoad = vi.spyOn(dotLottie, 'stateMachineLoad').mockReturnValue(true);
+    const stateMachineStart = vi.spyOn(dotLottie, 'stateMachineStart');
+
+    element.stateMachineId = 'testSM';
+
+    expect(stateMachineLoad).not.toHaveBeenCalled();
+
+    await vi.waitFor(() => {
+      expect(stateMachineLoad).toHaveBeenCalledTimes(1);
+    });
+
+    expect(stateMachineLoad).toHaveBeenCalledWith('testSM');
+    expect(stateMachineStart).toHaveBeenCalledTimes(1);
+  });
+
   test('does not restart the state machine when the stateMachineId property is set to the same value', async () => {
     const { element } = render(elementName, { src: smSrc });
 
