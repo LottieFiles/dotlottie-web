@@ -90,10 +90,43 @@ export const useDotLottie = (config: DotLottieConfig): UseDotLottieReturn => {
         canvas,
       });
 
-      // The speed prop may change while the animation is still loading.
+      // Reactive props may change while the animation is still loading.
       dotLottieInstance.addEventListener('load', () => {
         if (typeof config.speed === 'number') {
           dotLottieInstance.setSpeed(config.speed);
+        }
+
+        if (typeof config.mode === 'string' && config.mode !== dotLottieInstance.mode) {
+          dotLottieInstance.setMode(config.mode);
+        }
+
+        if (typeof config.loop === 'boolean' && config.loop !== dotLottieInstance.loop) {
+          dotLottieInstance.setLoop(config.loop);
+        }
+
+        if (typeof config.loopCount === 'number') {
+          dotLottieInstance.setLoopCount(config.loopCount);
+        }
+
+        if (
+          typeof config.useFrameInterpolation === 'boolean' &&
+          config.useFrameInterpolation !== dotLottieInstance.useFrameInterpolation
+        ) {
+          dotLottieInstance.setUseFrameInterpolation(config.useFrameInterpolation);
+        }
+
+        if (Array.isArray(config.segment)) {
+          const [startFrame, endFrame] = config.segment;
+
+          dotLottieInstance.setSegment(startFrame, endFrame);
+        }
+
+        if (config.animationId && dotLottieInstance.activeAnimationId !== config.animationId) {
+          dotLottieInstance.loadAnimation(config.animationId);
+        }
+
+        if ((config.themeId || '') !== (dotLottieInstance.activeThemeId || '')) {
+          dotLottieInstance.setTheme(config.themeId || '');
         }
 
         const themeData = config.themeData;
