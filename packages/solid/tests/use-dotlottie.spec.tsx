@@ -18,6 +18,18 @@ vi.mock('@lottiefiles/dotlottie-web', () => ({
     destroy = vi.fn();
     speed = 1;
     setSpeed = vi.fn();
+    mode = 'forward';
+    setMode = vi.fn();
+    loop = false;
+    setLoop = vi.fn();
+    loopCount = 0;
+    setLoopCount = vi.fn();
+    useFrameInterpolation = true;
+    setUseFrameInterpolation = vi.fn();
+    activeAnimationId = '';
+    loadAnimation = vi.fn();
+    activeThemeId = '';
+    setTheme = vi.fn();
     renderConfig: { freezeOnOffscreen?: boolean; devicePixelRatio?: number } = { freezeOnOffscreen: true };
     setThemeData = vi.fn();
     stateMachineLoad = vi.fn(() => true);
@@ -354,6 +366,101 @@ it('clears backgroundColor when the prop is removed', () => {
 
     setBackgroundColor(undefined);
     expect(player.setBackgroundColor).toHaveBeenLastCalledWith('');
+  } finally {
+    dispose();
+  }
+});
+
+it('applies reactive playback, segment, themeId, and animationId changes made before load', () => {
+  const {
+    dispose,
+    dotLottie,
+    setMode,
+    setLoop,
+    setLoopCount,
+    setUseFrameInterpolation,
+    setSegment,
+    setThemeId,
+    setAnimationId,
+  } = createRoot((dispose) => {
+    const [mode, setMode] = createSignal<Config['mode']>('forward');
+    const [loop, setLoop] = createSignal(false);
+    const [loopCount, setLoopCount] = createSignal(0);
+    const [useFrameInterpolation, setUseFrameInterpolation] = createSignal(true);
+    const [segment, setSegment] = createSignal<Config['segment']>();
+    const [themeId, setThemeId] = createSignal<string | undefined>();
+    const [animationId, setAnimationId] = createSignal<string | undefined>();
+
+    const { dotLottie, setCanvasRef } = useDotLottie({
+      get mode() {
+        return mode();
+      },
+      get loop() {
+        return loop();
+      },
+      get loopCount() {
+        return loopCount();
+      },
+      get useFrameInterpolation() {
+        return useFrameInterpolation();
+      },
+      get segment() {
+        return segment();
+      },
+      get themeId() {
+        return themeId();
+      },
+      get animationId() {
+        return animationId();
+      },
+    });
+
+    setCanvasRef({ addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as HTMLCanvasElement);
+
+    return {
+      dispose,
+      dotLottie,
+      setMode,
+      setLoop,
+      setLoopCount,
+      setUseFrameInterpolation,
+      setSegment,
+      setThemeId,
+      setAnimationId,
+    };
+  });
+
+  try {
+    const player = dotLottie();
+    if (!player) throw new Error('expected a player instance');
+
+    Object.assign(player, { isLoaded: false });
+    setMode('reverse');
+    setLoop(true);
+    setLoopCount(3);
+    setUseFrameInterpolation(false);
+    setSegment([10, 40]);
+    setThemeId('dark');
+    setAnimationId('anim-2');
+
+    expect(player.setMode).not.toHaveBeenCalled();
+    expect(player.setLoop).not.toHaveBeenCalled();
+    expect(player.setLoopCount).not.toHaveBeenCalled();
+    expect(player.setUseFrameInterpolation).not.toHaveBeenCalled();
+    expect(player.setSegment).not.toHaveBeenCalled();
+    expect(player.setTheme).not.toHaveBeenCalled();
+    expect(player.loadAnimation).not.toHaveBeenCalled();
+
+    Object.assign(player, { isLoaded: true });
+    (player as unknown as EventTarget).dispatchEvent(new Event('load'));
+
+    expect(player.setMode).toHaveBeenLastCalledWith('reverse');
+    expect(player.setLoop).toHaveBeenLastCalledWith(true);
+    expect(player.setLoopCount).toHaveBeenLastCalledWith(3);
+    expect(player.setUseFrameInterpolation).toHaveBeenLastCalledWith(false);
+    expect(player.setSegment).toHaveBeenLastCalledWith(10, 40);
+    expect(player.setTheme).toHaveBeenLastCalledWith('dark');
+    expect(player.loadAnimation).toHaveBeenLastCalledWith('anim-2');
   } finally {
     dispose();
   }
