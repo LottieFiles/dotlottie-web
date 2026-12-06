@@ -7,6 +7,10 @@ vi.mock('@lottiefiles/dotlottie-web', () => ({
   DotLottie: class extends EventTarget {
     isLoaded = false;
     isReady = false;
+    backgroundColor = '';
+    setBackgroundColor = vi.fn((color: string) => {
+      this.backgroundColor = color;
+    });
     setLayout = vi.fn();
     setSegment = vi.fn();
     setMarker = vi.fn();
@@ -320,6 +324,36 @@ it('leaves the initial stateMachineId to the player on load', () => {
 
     expect(player.stateMachineLoad).not.toHaveBeenCalled();
     expect(player.stateMachineStop).not.toHaveBeenCalled();
+  } finally {
+    dispose();
+  }
+});
+
+it('clears backgroundColor when the prop is removed', () => {
+  const { dispose, dotLottie, setBackgroundColor } = createRoot((dispose) => {
+    const [backgroundColor, setBackgroundColor] = createSignal<Config['backgroundColor']>();
+    const { dotLottie, setCanvasRef } = useDotLottie({
+      get backgroundColor() {
+        return backgroundColor();
+      },
+    });
+
+    setCanvasRef({ addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as HTMLCanvasElement);
+
+    return { dispose, dotLottie, setBackgroundColor };
+  });
+
+  try {
+    const player = dotLottie();
+    if (!player) throw new Error('expected a player instance');
+
+    Object.assign(player, { isLoaded: true });
+
+    setBackgroundColor('#ff0000');
+    expect(player.setBackgroundColor).toHaveBeenLastCalledWith('#ff0000');
+
+    setBackgroundColor(undefined);
+    expect(player.setBackgroundColor).toHaveBeenLastCalledWith('');
   } finally {
     dispose();
   }
