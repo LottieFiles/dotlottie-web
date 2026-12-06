@@ -213,3 +213,26 @@ describe('DotLottieVue stateMachineId', () => {
     }
   });
 });
+
+describe('DotLottieVue backgroundColor', () => {
+  test('clears backgroundColor when the prop is removed', async () => {
+    const props = reactive<{ src: string; backgroundColor?: string }>({
+      src: dotLottieSrc,
+      backgroundColor: '#ff0000',
+    });
+    const { instance } = mount(props);
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+
+    const player = instance();
+    const setBackgroundColor = vi.spyOn(player, 'setBackgroundColor');
+
+    expect(player.backgroundColor).toBe('#ff0000');
+
+    props.backgroundColor = undefined;
+    await nextTick();
+
+    expect(setBackgroundColor).toHaveBeenCalledWith('');
+    expect(player.backgroundColor).toBe('');
+  });
+});
