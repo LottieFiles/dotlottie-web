@@ -736,6 +736,76 @@ describe('DotLottieSvelte', () => {
     expect(dotLottie?.marker).toBe('Marker_1');
   });
 
+  test('applies prop changes made before the animation has loaded', async () => {
+    const dotLottieRefCallback = vi.fn();
+
+    const { rerender } = render(DotLottieSvelte, {
+      src: dotLottieSrc,
+      dotLottieRefCallback,
+    });
+
+    await vi.waitFor(() => {
+      expect(dotLottieRefCallback).toHaveBeenCalledTimes(1);
+    });
+
+    const dotLottie = dotLottieRefCallback.mock.calls[0][0];
+
+    // Props change while the player is still loading, when the setters are no-ops.
+    expect(dotLottie.isLoaded).toBe(false);
+
+    rerender({
+      src: dotLottieSrc,
+      speed: 2,
+      loop: true,
+      mode: 'reverse',
+      segment: [5, 20],
+      useFrameInterpolation: false,
+      backgroundColor: '#ff0000ff',
+      dotLottieRefCallback,
+    });
+
+    await vi.waitFor(() => {
+      expect(dotLottie.isLoaded).toBe(true);
+    });
+
+    await vi.waitFor(() => {
+      expect(dotLottie.speed).toBe(2);
+      expect(dotLottie.loop).toBe(true);
+      expect(dotLottie.mode).toBe('reverse');
+      expect(dotLottie.segment).toEqual([5, 20]);
+      expect(dotLottie.useFrameInterpolation).toBe(false);
+      expect(dotLottie.backgroundColor).toBe('#ff0000ff');
+    });
+  });
+
+  test('does not reapply props on load when none changed while loading', async () => {
+    const dotLottieRefCallback = vi.fn();
+    const onLoad = vi.fn();
+    const onLoadError = vi.fn();
+
+    render(DotLottieSvelte, {
+      src: lottieSrc,
+      animationId: 'x',
+      dotLottieRefCallback,
+    });
+
+    await vi.waitFor(() => {
+      expect(dotLottieRefCallback).toHaveBeenCalledTimes(1);
+    });
+
+    const dotLottie = dotLottieRefCallback.mock.calls[0][0];
+
+    dotLottie.addEventListener('load', onLoad);
+    dotLottie.addEventListener('loadError', onLoadError);
+
+    await vi.waitFor(() => {
+      expect(onLoad).toHaveBeenCalledTimes(1);
+    });
+    await tick();
+
+    expect(onLoadError).not.toHaveBeenCalled();
+  });
+
   test('calls dotLottie.setLayout when layout prop changes', async () => {
     const onLoad = vi.fn();
     const dotLottieRefCallback = vi.fn();
