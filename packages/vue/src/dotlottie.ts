@@ -222,8 +222,8 @@ export const DotLottieVue = defineComponent({
     watch(
       () => themeId?.value,
       (newVal) => {
-        if (dotLottie && typeof newVal !== 'undefined') {
-          dotLottie.setTheme(newVal);
+        if (dotLottie) {
+          dotLottie.setTheme(newVal ?? '');
         }
       },
     );
