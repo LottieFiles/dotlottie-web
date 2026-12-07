@@ -306,6 +306,55 @@
 		};
 	});
 
+	let propsTracked = false;
+	let changedBeforeLoad = false;
+
+	$effect(() => {
+		[speed, mode, loop, loopCount, useFrameInterpolation, backgroundColor, segment, animationId, themeId];
+
+		if (propsTracked && untrack(() => dotLottie && !dotLottie.isLoaded)) changedBeforeLoad = true;
+		propsTracked = true;
+	});
+
+	// The setters above do nothing until the animation has loaded, so a prop changed
+	// while loading would be dropped. Reapply the current values once loaded.
+	$effect(() => {
+		const instance = dotLottie;
+		if (!instance) return;
+
+		const applyPendingProps = () => {
+			if (!changedBeforeLoad) return;
+			changedBeforeLoad = false;
+
+			untrack(() => {
+				if (typeof speed === 'number') instance.setSpeed(speed);
+				if (typeof mode === 'string') instance.setMode(mode);
+				if (typeof loop === 'boolean') instance.setLoop(loop);
+				if (typeof loopCount === 'number') instance.setLoopCount(loopCount);
+				if (typeof useFrameInterpolation === 'boolean') {
+					instance.setUseFrameInterpolation(useFrameInterpolation);
+				}
+				if (backgroundColor) instance.setBackgroundColor(backgroundColor);
+				if (
+					Array.isArray(segment) &&
+					segment.length === 2 &&
+					typeof segment[0] === 'number' &&
+					typeof segment[1] === 'number'
+				) {
+					instance.setSegment(segment[0], segment[1]);
+				}
+				if (animationId) instance.loadAnimation(animationId);
+				if (themeId) instance.setTheme(themeId);
+			});
+		};
+
+		instance.addEventListener('load', applyPendingProps);
+
+		return () => {
+			instance.removeEventListener('load', applyPendingProps);
+		};
+	});
+
 	$effect(() => {
 		const currentStateMachineId = stateMachineId;
 		const instance = dotLottie;
