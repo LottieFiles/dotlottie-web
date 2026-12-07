@@ -273,6 +273,19 @@ describe('DotLottieVue props changed before load', () => {
       expect(instance().backgroundColor).toBe('#ff0000ff');
     });
   });
+
+  test('does not re-apply props that did not change while loading', async () => {
+    const loadAnimation = vi.spyOn(DotLottie.prototype, 'loadAnimation');
+    const { instance } = mount({ src: lottieSrc, animationId: 'test' });
+    const onLoadError = vi.fn();
+
+    instance().addEventListener('loadError', onLoadError);
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+
+    expect(loadAnimation).not.toHaveBeenCalled();
+    expect(onLoadError).not.toHaveBeenCalled();
+  });
 });
 
 describe('DotLottieVue themeId', () => {
