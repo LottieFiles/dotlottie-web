@@ -14,6 +14,8 @@ const dotLottieSrc = new URL('../../../fixtures/test.lottie', import.meta.url).h
 const lottieSrc = new URL('../../../fixtures/test.json', import.meta.url).href;
 // eslint-disable-next-line node/no-unsupported-features/node-builtins
 const smSrc = new URL('../../../fixtures/sm.lottie', import.meta.url).href;
+// eslint-disable-next-line no-secrets/no-secrets
+const multiSrc = 'https://lottie.host/294b684d-d6b4-4116-ab35-85ef566d4379/VkGHcqcMUI.lottie';
 
 const Wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   return <>{children}</>;
@@ -333,6 +335,39 @@ describe.each([
 
     expect(setLoopCount).toHaveBeenLastCalledWith(3);
     setLoopCount.mockRestore();
+  });
+
+  test('keeps imperative values across loadAnimation', { timeout: 30000 }, async () => {
+    const dotLottieRefCallback = vi.fn();
+    const onLoad = vi.fn();
+
+    await render(
+      <Component src={multiSrc} speed={1} loop mode="forward" dotLottieRefCallback={dotLottieRefCallback} />,
+    );
+
+    const dotLottie = dotLottieRefCallback.mock.calls[0]?.[0];
+
+    dotLottie?.addEventListener('load', onLoad);
+
+    await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(1), { timeout: 20000 });
+
+    dotLottie?.setSpeed(3);
+    dotLottie?.setLoop(false);
+    dotLottie?.setMode('reverse');
+    const nextId = dotLottie?.manifest?.animations.find(
+      ({ id }: { id?: string }) => id !== dotLottie.activeAnimationId,
+    )?.id;
+
+    expect(nextId).toBeDefined();
+    dotLottie?.loadAnimation(nextId ?? '');
+
+    await vi.waitFor(() => {
+      expect(onLoad).toHaveBeenCalledTimes(2);
+    });
+
+    expect(dotLottie?.speed).toBe(3);
+    expect(dotLottie?.loop).toBe(false);
+    expect(dotLottie?.mode).toBe('reverse');
   });
 
   test('applies the volume prop and its changes', async () => {

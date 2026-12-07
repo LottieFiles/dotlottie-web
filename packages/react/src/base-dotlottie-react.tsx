@@ -138,11 +138,9 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
         });
         const instance = dotLottieRef.current;
 
-        // The core clears theme data on every load. Attach to each new instance,
-        // including instances created after the canvas detaches and reattaches.
-        instance.addEventListener('load', () => {
-          // Props that changed while loading were dropped by the setters, which
-          // do nothing before the animation is loaded. Re-apply the current values.
+        // Setters are dropped until the player is ready. Apply the current props once, on the first load.
+        const applyProps = (): void => {
+          instance.removeEventListener('load', applyProps);
           const current = configRef.current;
 
           if (typeof current?.speed === 'number') {
@@ -172,7 +170,13 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
           if (typeof current?.backgroundColor === 'string') {
             instance.setBackgroundColor(current.backgroundColor);
           }
+        };
 
+        instance.addEventListener('load', applyProps);
+
+        // The core clears theme data on every load. Attach to each new instance,
+        // including instances created after the canvas detaches and reattaches.
+        instance.addEventListener('load', () => {
           if (themeDataRef.current && !configRef.current?.themeId) {
             instance.setThemeData(themeDataRef.current);
           }
