@@ -599,8 +599,13 @@ export class DotLottie {
       }
       loaded = this._dotLottieCore.load_dotlottie_data(new Uint8Array(data));
 
-      // The core always loads the default animation, so switch after.
-      if (loaded && this._animationId && this._dotLottieCore.animation_id() !== this._animationId) {
+      // The core always loads the default animation, so switch after. Keep the default when the id is not in this file.
+      if (
+        loaded &&
+        this._animationId &&
+        this._dotLottieCore.animation_id() !== this._animationId &&
+        this.manifest?.animations.some((animation) => animation.id === this._animationId)
+      ) {
         this._discardPlayerEvents();
         loaded = this._dotLottieCore.load_animation_from_id(this._animationId);
       }
