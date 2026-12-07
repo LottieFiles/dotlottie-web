@@ -778,6 +778,34 @@ describe('DotLottieSvelte', () => {
     });
   });
 
+  test('does not reapply props on load when none changed while loading', async () => {
+    const dotLottieRefCallback = vi.fn();
+    const onLoad = vi.fn();
+    const onLoadError = vi.fn();
+
+    render(DotLottieSvelte, {
+      src: lottieSrc,
+      animationId: 'x',
+      dotLottieRefCallback,
+    });
+
+    await vi.waitFor(() => {
+      expect(dotLottieRefCallback).toHaveBeenCalledTimes(1);
+    });
+
+    const dotLottie = dotLottieRefCallback.mock.calls[0][0];
+
+    dotLottie.addEventListener('load', onLoad);
+    dotLottie.addEventListener('loadError', onLoadError);
+
+    await vi.waitFor(() => {
+      expect(onLoad).toHaveBeenCalledTimes(1);
+    });
+    await tick();
+
+    expect(onLoadError).not.toHaveBeenCalled();
+  });
+
   test('calls dotLottie.setLayout when layout prop changes', async () => {
     const onLoad = vi.fn();
     const dotLottieRefCallback = vi.fn();

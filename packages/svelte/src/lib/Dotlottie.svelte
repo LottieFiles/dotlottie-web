@@ -306,6 +306,16 @@
 		};
 	});
 
+	let propsTracked = false;
+	let changedBeforeLoad = false;
+
+	$effect(() => {
+		[speed, mode, loop, loopCount, useFrameInterpolation, backgroundColor, segment, animationId, themeId];
+
+		if (propsTracked && untrack(() => dotLottie && !dotLottie.isLoaded)) changedBeforeLoad = true;
+		propsTracked = true;
+	});
+
 	// The setters above do nothing until the animation has loaded, so a prop changed
 	// while loading would be dropped. Reapply the current values once loaded.
 	$effect(() => {
@@ -313,6 +323,9 @@
 		if (!instance) return;
 
 		const applyPendingProps = () => {
+			if (!changedBeforeLoad) return;
+			changedBeforeLoad = false;
+
 			untrack(() => {
 				if (typeof speed === 'number') instance.setSpeed(speed);
 				if (typeof mode === 'string') instance.setMode(mode);
