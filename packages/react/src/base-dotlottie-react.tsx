@@ -57,6 +57,7 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
   layout,
   loop,
   loopCount,
+  marker,
   mode,
   playOnHover,
   renderConfig,
@@ -96,6 +97,7 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
     mode,
     loop,
     loopCount,
+    marker,
     useFrameInterpolation,
     segment,
     backgroundColor,
@@ -137,6 +139,42 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
           canvas,
         });
         const instance = dotLottieRef.current;
+
+        // Setters are dropped until the player is ready. Apply the current props once, on the first load.
+        const applyProps = (): void => {
+          instance.removeEventListener('load', applyProps);
+          const current = configRef.current;
+
+          if (typeof current?.speed === 'number') {
+            instance.setSpeed(current.speed);
+          }
+
+          if (typeof current?.mode === 'string') {
+            instance.setMode(current.mode);
+          }
+
+          if (typeof current?.loop === 'boolean') {
+            instance.setLoop(current.loop);
+          }
+
+          if (typeof current?.loopCount === 'number') {
+            instance.setLoopCount(current.loopCount);
+          }
+
+          if (typeof current?.segment?.[0] === 'number' && typeof current.segment[1] === 'number') {
+            instance.setSegment(current.segment[0], current.segment[1]);
+          }
+
+          if (typeof current?.useFrameInterpolation === 'boolean') {
+            instance.setUseFrameInterpolation(current.useFrameInterpolation);
+          }
+
+          if (typeof current?.backgroundColor === 'string') {
+            instance.setBackgroundColor(current.backgroundColor);
+          }
+        };
+
+        instance.addEventListener('load', applyProps);
 
         // The core clears theme data on every load. Attach to each new instance,
         // including instances created after the canvas detaches and reattaches.
@@ -266,8 +304,8 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
   }, [src]);
 
   useEffect(() => {
-    dotLottieRef.current?.setMarker(props.marker ?? '');
-  }, [props.marker]);
+    dotLottieRef.current?.setMarker(marker ?? '');
+  }, [marker]);
 
   useEffect(() => {
     if (dotLottieRef.current?.isLoaded && dotLottieRef.current.activeAnimationId !== animationId) {

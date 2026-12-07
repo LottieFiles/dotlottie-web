@@ -599,8 +599,13 @@ export class DotLottie {
       }
       loaded = this._dotLottieCore.load_dotlottie_data(new Uint8Array(data));
 
-      // The core always loads the default animation, so switch after.
-      if (loaded && this._animationId && this._dotLottieCore.animation_id() !== this._animationId) {
+      // The core always loads the default animation, so switch after. Keep the default when the id is not in this file.
+      if (
+        loaded &&
+        this._animationId &&
+        this._dotLottieCore.animation_id() !== this._animationId &&
+        this.manifest?.animations.some((animation) => animation.id === this._animationId)
+      ) {
         this._discardPlayerEvents();
         loaded = this._dotLottieCore.load_animation_from_id(this._animationId);
       }
@@ -1019,7 +1024,7 @@ export class DotLottie {
       this._dotLottieCore.clear_segment();
     }
     this._marker = config.marker ?? '';
-    if (this._marker) {
+    if (this._marker && !(config.data || config.src)) {
       this._dotLottieCore.set_marker(this._marker);
     } else {
       this._dotLottieCore.clear_marker();
@@ -1741,6 +1746,12 @@ export class DotLottie {
    */
   public setMarker(marker: string): void {
     if (this._dotLottieCore === null) return;
+
+    if (!this.isLoaded) {
+      this._marker = marker;
+
+      return;
+    }
 
     const validMarkers = this.markers();
     const exists = validMarkers.some((m) => m.name === marker);
