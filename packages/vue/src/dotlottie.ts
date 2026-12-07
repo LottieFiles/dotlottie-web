@@ -82,6 +82,7 @@ export const DotLottieVue = defineComponent({
     } = toRefs(props);
     let dotLottie: DotLottie | null = null;
     let initialStateMachineId: string | undefined;
+    let changedBeforeLoad = false;
     const shouldAutoplay = computed(() => {
       let _shouldAutoplay = props.autoplay;
 
@@ -228,6 +229,15 @@ export const DotLottieVue = defineComponent({
       },
     );
 
+    watch(
+      [speed, mode, loop, loopCount, segment, useFrameInterpolation, backgroundColor, animationId, themeId].map(
+        (prop) => () => prop?.value,
+      ),
+      () => {
+        if (dotLottie && !dotLottie.isLoaded) changedBeforeLoad = true;
+      },
+    );
+
     function hoverHandler(event: MouseEvent): void {
       if (event.type === 'mouseenter') {
         dotLottie?.play();
@@ -358,6 +368,35 @@ export const DotLottieVue = defineComponent({
       instance.addEventListener('load', () => {
         if (props.themeData && !themeId?.value) {
           instance.setThemeData(props.themeData);
+        }
+      });
+
+      // The setters are no-ops until the animation has loaded, so a prop changed while
+      // loading would be dropped. Re-apply the current values once loaded.
+      instance.addEventListener('load', () => {
+        if (!changedBeforeLoad) return;
+        changedBeforeLoad = false;
+
+        if (typeof speed?.value === 'number') instance.setSpeed(speed.value);
+        if (typeof mode?.value !== 'undefined') instance.setMode(mode.value);
+        if (typeof loop?.value !== 'undefined') instance.setLoop(loop.value);
+        if (typeof loopCount?.value !== 'undefined') instance.setLoopCount(loopCount.value);
+        if (typeof useFrameInterpolation?.value !== 'undefined') {
+          instance.setUseFrameInterpolation(useFrameInterpolation.value);
+        }
+
+        if (backgroundColor?.value) instance.setBackgroundColor(backgroundColor.value);
+
+        const [startFrame, endFrame] = segment?.value ?? [];
+
+        if (typeof startFrame === 'number' && typeof endFrame === 'number') {
+          instance.setSegment(startFrame, endFrame);
+        }
+
+        if (themeId?.value) instance.setTheme(themeId.value);
+
+        if (animationId?.value && animationId.value !== instance.activeAnimationId) {
+          instance.loadAnimation(animationId.value);
         }
       });
 
