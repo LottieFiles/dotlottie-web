@@ -57,6 +57,7 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
   layout,
   loop,
   loopCount,
+  marker,
   mode,
   playOnHover,
   renderConfig,
@@ -96,6 +97,7 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
     mode,
     loop,
     loopCount,
+    marker,
     useFrameInterpolation,
     segment,
     backgroundColor,
@@ -266,8 +268,8 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
   }, [src]);
 
   useEffect(() => {
-    dotLottieRef.current?.setMarker(props.marker ?? '');
-  }, [props.marker]);
+    dotLottieRef.current?.setMarker(marker ?? '');
+  }, [marker]);
 
   useEffect(() => {
     if (dotLottieRef.current?.isLoaded && dotLottieRef.current.activeAnimationId !== animationId) {
