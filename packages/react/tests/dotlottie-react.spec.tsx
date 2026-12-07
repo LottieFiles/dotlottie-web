@@ -632,6 +632,123 @@ describe.each([
     expect(dotLottie?.marker).toBe('');
   });
 
+  test('applies initial marker prop on mount, preserves it across src reload, and does not forward it to canvas', async () => {
+    const onLoad = vi.fn();
+    const dotLottieRefCallback = vi.fn();
+
+    const { container, rerender } = await render(
+      <Component src={dotLottieSrc} autoplay marker="Marker_1" dotLottieRefCallback={dotLottieRefCallback} />,
+    );
+
+    const canvas = container.querySelector('canvas');
+
+    expect(canvas?.hasAttribute('marker')).toBe(false);
+
+    await vi.waitFor(() => {
+      expect(dotLottieRefCallback).toHaveBeenCalledTimes(1);
+    });
+
+    const dotLottie = dotLottieRefCallback.mock.calls[0]?.[0];
+
+    dotLottie?.addEventListener('load', onLoad);
+
+    await vi.waitFor(() => {
+      expect(onLoad).toHaveBeenCalledTimes(1);
+    });
+
+    expect(dotLottie?.marker).toBe('Marker_1');
+
+    const load = vi.spyOn(dotLottie, 'load');
+
+    rerender(<Component src={lottieSrc} autoplay marker="Marker_1" dotLottieRefCallback={dotLottieRefCallback} />);
+
+    await vi.waitFor(() => {
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+
+    expect(load).toHaveBeenCalledWith(expect.objectContaining({ marker: 'Marker_1', src: lottieSrc }));
+
+    await vi.waitFor(() => {
+      expect(onLoad).toHaveBeenCalledTimes(2);
+    });
+
+    expect(dotLottie?.marker).toBe('Marker_1');
+  });
+
+  test('plays inside the marker range on a later mount and after a src reload', async () => {
+    const collectFrames = async (
+      dotLottie: DotLottie | DotLottieWorker,
+      onFrames: (frames: number[]) => void,
+    ): Promise<void> => {
+      const frames: number[] = [];
+      const onFrame = ({ currentFrame }: { currentFrame: number }): void => {
+        frames.push(currentFrame);
+      };
+
+      dotLottie.addEventListener('frame', onFrame);
+      await vi.waitFor(() => {
+        expect(frames.length).toBeGreaterThan(5);
+      });
+      dotLottie.removeEventListener('frame', onFrame);
+      onFrames(frames);
+    };
+
+    // The first player makes sure the wasm module is already loaded for the next mount.
+    const first = vi.fn();
+
+    await render(<Component src={dotLottieSrc} autoplay dotLottieRefCallback={first} />);
+    await vi.waitFor(
+      () => {
+        expect(first).toHaveBeenCalled();
+      },
+      { timeout: 5000 },
+    );
+    // keep the first player mounted
+
+    const onLoad = vi.fn();
+    const dotLottieRefCallback = vi.fn();
+    const { rerender } = await render(
+      <Component src={dotLottieSrc} autoplay loop marker="Marker_2" dotLottieRefCallback={dotLottieRefCallback} />,
+    );
+
+    await vi.waitFor(() => {
+      expect(dotLottieRefCallback).toHaveBeenCalled();
+    });
+
+    const dotLottie = dotLottieRefCallback.mock.calls[0]?.[0] as DotLottie | DotLottieWorker;
+
+    dotLottie.addEventListener('load', onLoad);
+    await vi.waitFor(
+      () => {
+        expect(onLoad).toHaveBeenCalledTimes(1);
+      },
+      { timeout: 5000 },
+    );
+
+    expect(dotLottie.marker).toBe('Marker_2');
+    await collectFrames(dotLottie, (frames) => {
+      expect(Math.min(...frames)).toBeGreaterThanOrEqual(10);
+      expect(Math.max(...frames)).toBeLessThanOrEqual(20);
+    });
+
+    await rerender(
+      <Component src={lottieSrc} autoplay loop marker="Marker_2" dotLottieRefCallback={dotLottieRefCallback} />,
+    );
+
+    await vi.waitFor(
+      () => {
+        expect(onLoad).toHaveBeenCalledTimes(2);
+      },
+      { timeout: 5000 },
+    );
+
+    expect(dotLottie.marker).toBe('Marker_2');
+    await collectFrames(dotLottie, (frames) => {
+      expect(Math.min(...frames)).toBeGreaterThanOrEqual(10);
+      expect(Math.max(...frames)).toBeLessThanOrEqual(20);
+    });
+  });
+
   test('calls dotLottie.setSegment & dotLottie.resetSegment when segment prop changes', async () => {
     const onLoad = vi.fn();
     const dotLottieRefCallback = vi.fn();

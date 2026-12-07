@@ -91,6 +91,7 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
         ...this._declaredConfig(),
         src: value,
         data: this._data,
+        animationId: this._animationId,
       });
     }
   }
