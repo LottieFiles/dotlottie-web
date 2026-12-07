@@ -1024,7 +1024,7 @@ export class DotLottie {
       this._dotLottieCore.clear_segment();
     }
     this._marker = config.marker ?? '';
-    if (this._marker) {
+    if (this._marker && !(config.data || config.src)) {
       this._dotLottieCore.set_marker(this._marker);
     } else {
       this._dotLottieCore.clear_marker();
@@ -1746,6 +1746,12 @@ export class DotLottie {
    */
   public setMarker(marker: string): void {
     if (this._dotLottieCore === null) return;
+
+    if (!this.isLoaded) {
+      this._marker = marker;
+
+      return;
+    }
 
     const validMarkers = this.markers();
     const exists = validMarkers.some((m) => m.name === marker);

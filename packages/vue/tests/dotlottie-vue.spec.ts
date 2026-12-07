@@ -236,3 +236,26 @@ describe('DotLottieVue backgroundColor', () => {
     expect(player.backgroundColor).toBe('');
   });
 });
+
+describe('DotLottieVue themeId', () => {
+  test('clears the theme when the prop is removed', async () => {
+    const props = reactive<{ src: string; themeId?: string }>({
+      src: dotLottieSrc,
+    });
+    const { instance } = mount(props);
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+
+    const player = instance();
+    const setTheme = vi.spyOn(player, 'setTheme');
+
+    props.themeId = 'missing-theme';
+    await nextTick();
+    expect(setTheme).toHaveBeenLastCalledWith('missing-theme');
+
+    props.themeId = undefined;
+    await nextTick();
+
+    expect(setTheme).toHaveBeenLastCalledWith('');
+  });
+});
