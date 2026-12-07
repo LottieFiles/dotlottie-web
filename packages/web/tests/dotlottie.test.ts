@@ -2996,20 +2996,24 @@ describe.each([
     test('falls back to the default animation for an unknown animationId', async () => {
       const onLoad = vi.fn();
       const onLoadError = vi.fn();
+      const onPlay = vi.fn();
 
       dotLottie = new DotLottie({
         canvas,
         src: multiAnimationSrc,
         animationId: 'invalid',
+        autoplay: true,
       });
 
       dotLottie.addEventListener('load', onLoad);
+      dotLottie.addEventListener('play', onPlay);
       dotLottie.addEventListener('loadError', onLoadError);
 
       await vi.waitFor(() => expect(onLoad).toHaveBeenCalledTimes(1), {
         timeout: 10000,
       });
 
+      expect(onPlay).toHaveBeenCalledTimes(1);
       expect(onLoadError).not.toHaveBeenCalled();
       expect(dotLottie.activeAnimationId).toBe('anger');
     });

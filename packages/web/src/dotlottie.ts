@@ -599,18 +599,15 @@ export class DotLottie {
       }
       loaded = this._dotLottieCore.load_dotlottie_data(new Uint8Array(data));
 
-      // The core always loads the default animation, so switch after. If the id is not in this
-      // file, keep the default animation that is already loaded instead of failing the load.
-      if (loaded && this._animationId && this._dotLottieCore.animation_id() !== this._animationId) {
+      // The core always loads the default animation, so switch after. Keep the default when the id is not in this file.
+      if (
+        loaded &&
+        this._animationId &&
+        this._dotLottieCore.animation_id() !== this._animationId &&
+        this.manifest?.animations.some((animation) => animation.id === this._animationId)
+      ) {
         this._discardPlayerEvents();
-
-        if (!this._dotLottieCore.load_animation_from_id(this._animationId)) {
-          // Drop the LoadError the failed switch queued. The default animation is still loaded, so
-          // report its load (the Load event queued by the file load was discarded above).
-          this._discardPlayerEvents();
-          this._dotLottieCore.set_audio_volume(this._volume);
-          setTimeout(() => this._eventManager.dispatch({ type: 'load' }), 0);
-        }
+        loaded = this._dotLottieCore.load_animation_from_id(this._animationId);
       }
     } else if (typeof data === 'object') {
       if (!isLottie(data as Record<string, unknown>)) {
