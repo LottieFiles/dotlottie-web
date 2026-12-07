@@ -1,5 +1,32 @@
 # @lottiefiles/dotlottie-vue
 
+## 0.13.4
+### Patch Changes
+
+- b57a470: Restore the full animation frame range when the segment prop is cleared.
+- c2cc2ff: Clear the canvas background color when the `backgroundColor` prop is removed.
+- b61e8ce: Restore the full playback range when the marker prop is cleared.
+- b91cd0c: Restore offscreen freezing when a later `renderConfig` omits `freezeOnOffscreen`.
+- 98d401e: Apply `speed`, `mode`, `loop`, `loopCount`, `segment`, `useFrameInterpolation`, `backgroundColor`, `animationId` and `themeId` changes made before the animation has loaded.
+- 7cc0792: Clear the applied theme when the themeId prop is removed or set to undefined.
+- f20a930: fix(vue): keep frame interpolation enabled when `useFrameInterpolation` is omitted
+- 0ee2d1f: Apply updates to `stateMachineId` made while the animation is loading once the player emits its load event.
+- 0580887: Reset playback speed to 1× when the `speed` prop is removed.
+- Updated dependencies [1f4aa63]
+- Updated dependencies [2e793a9]
+- Updated dependencies [6e99f07]
+- Updated dependencies [b91cd0c]
+- Updated dependencies [732ae76]
+- Updated dependencies [ab8d45f]
+- Updated dependencies [a44a4bc]
+- Updated dependencies [fbbfc4b]
+- Updated dependencies [cc78b4e]
+- Updated dependencies [c0e3dfd]
+- Updated dependencies [92e327e]
+- Updated dependencies [42421b1]
+- Updated dependencies [b3d61dc]
+  - @lottiefiles/dotlottie-web@0.84.0
+
 ## 0.13.3
 ### Patch Changes
 

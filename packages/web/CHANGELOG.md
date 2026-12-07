@@ -1,5 +1,30 @@
 # @lottiefiles/dotlottie-web
 
+## 0.84.0
+### Minor Changes
+
+- 2e793a9: Drop the CommonJS build. The package and its `/webgl` and `/webgpu` subpaths are now ESM only.
+  
+  If you `require('@lottiefiles/dotlottie-web')`, switch to `import`, or use Node 20.19+ / 22.12+, which can `require()` ESM.
+  
+  - Jest in CommonJS mode needs a transform for this package, or ESM mode.
+  - TypeScript with `module: node16` or `node18` reports TS1479 when a CommonJS file imports it. Use `node20`, `nodenext` or `bundler`.
+
+### Patch Changes
+
+- 1f4aa63: Honor the volume passed to `load()` when replacing an animation, including zero to mute its audio.
+- 6e99f07: Release the worker-side player when DotLottieWorker is destroyed before the create response arrives.
+- b91cd0c: Preserve the current `freezeOnOffscreen` setting when updating other render options on `DotLottie` or `DotLottieWorker`.
+- 732ae76: Apply a replacement animation loaded while the player is still starting, including a fresh worker.
+- ab8d45f: Fix creating and destroying a DotLottieWorker player with an OffscreenCanvas inside a Web Worker.
+- a44a4bc: Honor rendering loop changes made by event listeners during an animation frame. Freezing inside a state machine event stops scheduling frames, and resuming inside the same listener schedules only one frame.
+- fbbfc4b: Emit `unfreeze` only when the player was frozen, so a paused animation entering the viewport no longer emits a spurious event.
+- cc78b4e: Apply the marker prop on mount and after a src reload.
+- c0e3dfd: Send previously registered custom fonts to new DotLottieWorker workers.
+- 92e327e: Ignore an image-slot download that finishes after a newer animation has loaded.
+- 42421b1: Keep the most recently requested animation when remote loads overlap or a new inline animation replaces a pending remote source.
+- b3d61dc: Fall back to the default animation when the `animationId` is not in the loaded dotLottie file, instead of failing the load.
+
 ## 0.83.2
 ### Patch Changes
 

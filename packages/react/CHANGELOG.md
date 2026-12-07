@@ -1,5 +1,27 @@
 # @lottiefiles/dotlottie-react
 
+## 0.22.4
+### Patch Changes
+
+- 732ae76: Apply a replacement animation loaded while the player is still starting, including a fresh worker.
+- 2da08c5: Apply `speed`, `mode`, `loop`, `loopCount` and `segment`, `useFrameInterpolation` and `backgroundColor` changes made before the animation has loaded.
+- cc78b4e: Apply the marker prop on mount and after a src reload.
+- f3d443b: Apply the latest `stateMachineId` change when the animation finishes loading.
+- Updated dependencies [1f4aa63]
+- Updated dependencies [2e793a9]
+- Updated dependencies [6e99f07]
+- Updated dependencies [b91cd0c]
+- Updated dependencies [732ae76]
+- Updated dependencies [ab8d45f]
+- Updated dependencies [a44a4bc]
+- Updated dependencies [fbbfc4b]
+- Updated dependencies [cc78b4e]
+- Updated dependencies [c0e3dfd]
+- Updated dependencies [92e327e]
+- Updated dependencies [42421b1]
+- Updated dependencies [b3d61dc]
+  - @lottiefiles/dotlottie-web@0.84.0
+
 ## 0.22.3
 ### Patch Changes
 
