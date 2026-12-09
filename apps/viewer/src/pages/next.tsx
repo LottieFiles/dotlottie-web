@@ -6,12 +6,33 @@ import wasmUrl from '../../../../packages/web/src/next/core/dotlottie-player.was
 
 DotLottie.setWasmUrl(wasmUrl);
 
-const SAMPLES = [
-  { file: 'treads.lottie', label: 'Treads', note: 'a game' },
-  { file: 'script.lottie', label: 'Bounce', note: 'a script' },
-  { file: 'multi_themes.lottie', label: 'Themes', note: 'themes' },
-  { file: 'exploding_pigeon.lottie', label: 'Pigeon', note: 'a state machine' },
+interface Sample {
+  file: string;
+  /** What to do with it. */
+  hint: string;
+  label: string;
+  /** Starts the file's first state machine once it has loaded. */
+  startsMachine?: boolean;
+}
+
+const SAMPLES: Sample[] = [
+  {
+    file: 'treads.lottie',
+    label: 'Treads',
+    hint: 'A game in one file. WASD or the arrows drive, the pointer aims, hold it down to fire. On a touch screen, hold where to go.',
+  },
+  { file: 'script.lottie', label: 'Bounce', hint: 'A script. Press the canvas to drop another ball.' },
+  {
+    file: 'sm.lottie',
+    label: 'State machine',
+    hint: 'A state machine. Hover a shape, then pick the star.',
+    startsMachine: true,
+  },
+  { file: 'themes.lottie', label: 'Themes', hint: 'Six colours, five themes. Pick one from the list.' },
 ];
+
+const DEFAULT_THEME = 'default';
+const DROP_HINT = 'Drop a .lottie anywhere on the page.';
 
 const EVENTS: EventType[] = [
   'load',
@@ -98,6 +119,7 @@ export const Next = (): JSX.Element => {
   const playerRef = useRef<DotLottie | null>(null);
   const entryId = useRef(0);
   const [name, setName] = useState(SAMPLES[0].file);
+  const [hint, setHint] = useState(SAMPLES[0].hint);
   const [details, setDetails] = useState<Details | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -136,7 +158,10 @@ export const Next = (): JSX.Element => {
       values: { seed: Date.now() % 1_000_000 },
     });
 
-    if (asked) setName(asked.split('/').pop() ?? asked);
+    if (asked) {
+      setName(asked.split('/').pop() ?? asked);
+      setHint(DROP_HINT);
+    }
     playerRef.current = player;
 
     const heard = (event: PlayerEvent): void => {
@@ -183,19 +208,29 @@ export const Next = (): JSX.Element => {
   }, []);
 
   const open = useCallback(
-    (source: { data?: ArrayBuffer; src?: string }, label: string): void => {
+    (source: { data?: ArrayBuffer; src?: string }, label: string, sample?: Sample): void => {
       const player = playerRef.current;
 
       if (!player) return;
 
       setName(label);
+      setHint(sample?.hint ?? DROP_HINT);
       setTheme(undefined);
       setMachine(undefined);
       setEntries([]);
+      player.stopStateMachine();
       player.setValue('seed', Date.now() % 1_000_000);
       player
         .load(source)
-        .then(read)
+        .then(() => {
+          const id = player.stateMachines[0];
+
+          if (sample?.startsMachine && id) {
+            player.startStateMachine(id);
+            setMachine(id);
+          }
+          read();
+        })
         .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
     },
     [read],
@@ -238,8 +273,7 @@ export const Next = (): JSX.Element => {
               <button
                 key={sample.file}
                 type="button"
-                title={sample.note}
-                onClick={() => open({ src: sampleUrl(sample.file) }, sample.file)}
+                onClick={() => open({ src: sampleUrl(sample.file) }, sample.file, sample)}
                 className={`px-3 py-1.5 text-sm rounded-md border ${
                   name === sample.file
                     ? 'border-teal-400 text-teal-300 bg-teal-400/10'
@@ -289,7 +323,6 @@ export const Next = (): JSX.Element => {
                 </span>
               ) : null}
               <span>{fps} fps</span>
-              <span className="hidden sm:inline">drop a file anywhere on the page</span>
               <button
                 type="button"
                 onClick={() => frameRef.current?.requestFullscreen()}
@@ -298,6 +331,7 @@ export const Next = (): JSX.Element => {
                 Full screen
               </button>
             </div>
+            <p className="w-full text-sm text-gray-300">{hint}</p>
           </div>
 
           <aside className="flex flex-col gap-4 text-sm">
@@ -331,10 +365,10 @@ export const Next = (): JSX.Element => {
             />
             <Chips
               title="Themes"
-              items={details?.themes ?? []}
-              active={theme}
+              items={details && details.themes.length > 0 ? [DEFAULT_THEME, ...details.themes] : []}
+              active={theme ?? DEFAULT_THEME}
               onPick={(id) => {
-                if (id === theme) {
+                if (id === DEFAULT_THEME) {
                   playerRef.current?.resetTheme();
                   setTheme(undefined);
                 } else {

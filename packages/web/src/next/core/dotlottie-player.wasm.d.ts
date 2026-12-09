@@ -1,68 +1,31 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
-export const webplayer_currentState: (a: number) => [number, number];
-export const webplayer_fire: (a: number, b: number, c: number) => number;
-export const webplayer_key: (a: number, b: number, c: number, d: number) => number;
-export const webplayer_pointerDown: (a: number, b: number, c: number, d: number) => void;
-export const webplayer_pointerEnter: (a: number, b: number, c: number) => void;
-export const webplayer_pointerExit: (a: number, b: number, c: number) => void;
-export const webplayer_pointerMove: (a: number, b: number, c: number) => void;
-export const webplayer_pointerUp: (a: number, b: number, c: number, d: number) => void;
-export const webplayer_setBooleanInput: (a: number, b: number, c: number, d: number) => number;
-export const webplayer_setNumericInput: (a: number, b: number, c: number, d: number) => number;
-export const webplayer_setStringInput: (a: number, b: number, c: number, d: number, e: number) => number;
-export const webplayer_startStateMachine: (a: number, b: number, c: number) => [number, number];
-export const webplayer_stateMachines: (a: number) => [number, number];
-export const webplayer_stopStateMachine: (a: number) => void;
-export const webplayer_wheel: (a: number, b: number, c: number) => void;
 export const __wbg_webplayer_free: (a: number, b: number) => void;
 export const webplayer_allowScripts: (a: number, b: number) => void;
-export const webplayer_animation: (a: number) => [number, number];
-export const webplayer_animations: (a: number) => [number, number];
 export const webplayer_audioAssetBytes: (a: number, b: bigint) => [number, number];
 export const webplayer_audioVoiceIds: (a: number) => [number, number];
 export const webplayer_audioVoiceStates: (a: number) => [number, number];
 export const webplayer_currentTime: (a: number) => number;
-export const webplayer_info: (a: number) => number;
 export const webplayer_isPlaying: (a: number) => number;
 export const webplayer_isScripted: (a: number) => number;
 export const webplayer_load: (a: number, b: number, c: number) => [number, number, number];
 export const webplayer_loadFont: (a: number, b: number, c: number) => number;
-export const webplayer_marker: (a: number, b: number, c: number) => [number, number];
 export const webplayer_new: (a: any) => [number, number, number];
 export const webplayer_pause: (a: number) => void;
 export const webplayer_play: (a: number) => void;
-export const webplayer_resetSlot: (a: number, b: number, c: number) => [number, number];
-export const webplayer_resetTheme: (a: number) => [number, number];
 export const webplayer_resize: (a: number, b: number, c: number) => [number, number];
 export const webplayer_runScript: (a: number, b: number, c: number) => [number, number];
 export const webplayer_script: (a: number) => [number, number];
 export const webplayer_scriptError: (a: number) => [number, number];
 export const webplayer_scripts: (a: number) => [number, number];
 export const webplayer_seek: (a: number, b: number) => void;
-export const webplayer_setAnimation: (a: number, b: number, c: number) => [number, number, number];
 export const webplayer_setBackgroundColor: (a: number, b: number, c: number, d: number, e: number) => void;
-export const webplayer_setListener: (a: number, b: number) => void;
 export const webplayer_setLoop: (a: number, b: number) => void;
 export const webplayer_setScript: (a: number, b: number, c: number) => [number, number];
 export const webplayer_setScriptValue: (a: number, b: number, c: number, d: number) => void;
-export const webplayer_setSlotColor: (
-  a: number,
-  b: number,
-  c: number,
-  d: number,
-  e: number,
-  f: number,
-) => [number, number];
-export const webplayer_setSlotScalar: (a: number, b: number, c: number, d: number) => [number, number];
-export const webplayer_setSlotVector: (a: number, b: number, c: number, d: number, e: number) => [number, number];
 export const webplayer_setSpeed: (a: number, b: number) => void;
-export const webplayer_setTheme: (a: number, b: number, c: number) => [number, number];
-export const webplayer_slotKind: (a: number, b: number, c: number) => [number, number];
-export const webplayer_slots: (a: number) => [number, number];
 export const webplayer_stopScript: (a: number) => void;
-export const webplayer_themes: (a: number) => [number, number];
 export const __wbg_compinfo_free: (a: number, b: number) => void;
 export const __wbg_get_compinfo_end: (a: number) => number;
 export const __wbg_get_compinfo_fps: (a: number) => number;
@@ -74,6 +37,50 @@ export const __wbg_set_compinfo_fps: (a: number, b: number) => void;
 export const __wbg_set_compinfo_height: (a: number, b: number) => void;
 export const __wbg_set_compinfo_start: (a: number, b: number) => void;
 export const __wbg_set_compinfo_width: (a: number, b: number) => void;
+export const webplayer_animation: (a: number) => [number, number];
+export const webplayer_animations: (a: number) => [number, number];
+export const webplayer_currentState: (a: number) => [number, number];
+export const webplayer_fire: (a: number, b: number, c: number) => number;
+export const webplayer_info: (a: number) => number;
+export const webplayer_key: (a: number, b: number, c: number, d: number) => number;
+export const webplayer_marker: (a: number, b: number, c: number) => [number, number];
+export const webplayer_pointerDown: (a: number, b: number, c: number, d: number) => void;
+export const webplayer_pointerEnter: (a: number, b: number, c: number) => void;
+export const webplayer_pointerExit: (a: number, b: number, c: number) => void;
+export const webplayer_pointerMove: (a: number, b: number, c: number) => void;
+export const webplayer_pointerUp: (a: number, b: number, c: number, d: number) => void;
+export const webplayer_resetSlot: (a: number, b: number, c: number) => [number, number];
+export const webplayer_resetTheme: (a: number) => [number, number];
+export const webplayer_setAnimation: (a: number, b: number, c: number) => [number, number, number];
+export const webplayer_setBooleanInput: (a: number, b: number, c: number, d: number) => number;
+export const webplayer_setListener: (a: number, b: number) => void;
+export const webplayer_setNumericInput: (a: number, b: number, c: number, d: number) => number;
+export const webplayer_setSlotColor: (
+  a: number,
+  b: number,
+  c: number,
+  d: number,
+  e: number,
+  f: number,
+) => [number, number];
+export const webplayer_setSlotScalar: (a: number, b: number, c: number, d: number) => [number, number];
+export const webplayer_setSlotVector: (a: number, b: number, c: number, d: number, e: number) => [number, number];
+export const webplayer_setStringInput: (a: number, b: number, c: number, d: number, e: number) => number;
+export const webplayer_setTheme: (a: number, b: number, c: number) => [number, number];
+export const webplayer_slotKind: (a: number, b: number, c: number) => [number, number];
+export const webplayer_slots: (a: number) => [number, number];
+export const webplayer_startStateMachine: (a: number, b: number, c: number) => [number, number];
+export const webplayer_stateMachines: (a: number) => [number, number];
+export const webplayer_stopStateMachine: (a: number) => void;
+export const webplayer_themes: (a: number) => [number, number];
+export const webplayer_wheel: (a: number, b: number, c: number) => void;
+export const __wbg_get_streamconfig_buffer_size: (a: number) => number;
+export const __wbg_get_streamconfig_channels: (a: number) => number;
+export const __wbg_get_streamconfig_sample_rate: (a: number) => number;
+export const __wbg_set_streamconfig_buffer_size: (a: number, b: number) => void;
+export const __wbg_set_streamconfig_channels: (a: number, b: number) => void;
+export const __wbg_set_streamconfig_sample_rate: (a: number, b: number) => void;
+export const __wbg_streamconfig_free: (a: number, b: number) => void;
 export const emscripten_webgl_get_current_context: () => number;
 export const emscripten_webgl_make_context_current: (a: number) => number;
 export const glActiveTexture: (a: number) => void;
@@ -207,6 +214,7 @@ export const wasm_bindgen_1699739f8497c7e1___convert__closures_____invoke___f64_
   b: number,
   c: number,
 ) => void;
+export const wasm_bindgen_1699739f8497c7e1___convert__closures_____invoke_______true_: (a: number, b: number) => void;
 export const __wbindgen_malloc_command_export: (a: number, b: number) => number;
 export const __wbindgen_realloc_command_export: (a: number, b: number, c: number, d: number) => number;
 export const __wbindgen_exn_store_command_export: (a: number) => void;

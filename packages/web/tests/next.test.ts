@@ -12,6 +12,10 @@ const src = new URL('../../../fixtures/test.lottie', import.meta.url).href;
 const scriptSrc = new URL('../../../fixtures/script.lottie', import.meta.url).href;
 // A game: tanks, each a pile of sprites, that a script drives; a press starts it.
 const gameSrc = new URL('../../../fixtures/treads.lottie', import.meta.url).href;
+// A card of six colours, each a slot, and five themes that recolour it.
+const themesSrc = new URL('../../../fixtures/themes.lottie', import.meta.url).href;
+// Three shapes to pick from: hovering one plays it, and picking the star is right.
+const machineSrc = new URL('../../../fixtures/sm.lottie', import.meta.url).href;
 
 describe('DotLottie (next)', () => {
   let canvas: HTMLCanvasElement;
@@ -118,5 +122,88 @@ describe('DotLottie (next)', () => {
     expect(player.scriptError).toBeUndefined();
     expect(said.some((event) => event.type === 'scriptStopped')).toBe(false);
     expect(isDrawn()).toBe(true);
+  });
+
+  test('makes the sounds a script plays heard', async () => {
+    const start = AudioBufferSourceNode.prototype.start;
+    let loudest = 0;
+
+    // What the player hands the page to play, by the loudest sample of it.
+    AudioBufferSourceNode.prototype.start = function heard(...args: Parameters<typeof start>): void {
+      const samples = this.buffer?.getChannelData(0) ?? [];
+
+      for (const sample of samples) loudest = Math.max(loudest, Math.abs(sample));
+      start.apply(this, args);
+    };
+
+    try {
+      canvas = createCanvas();
+      player = new DotLottie({ canvas, src: gameSrc, values: { seed: 3 } });
+
+      await player.ready;
+
+      const rect = canvas.getBoundingClientRect();
+      const at = { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2, button: 0, bubbles: true };
+
+      // The game calls its first wave with a sound.
+      canvas.dispatchEvent(new PointerEvent('pointerdown', at));
+      window.dispatchEvent(new PointerEvent('pointerup', at));
+
+      await vi.waitFor(() => expect(loudest).toBeGreaterThan(0.05), { timeout: 5000 });
+    } finally {
+      AudioBufferSourceNode.prototype.start = start;
+    }
+  });
+
+  test('shows a theme of the file, and its own look again', async () => {
+    canvas = createCanvas();
+    player = new DotLottie({ canvas, src: themesSrc, autoplay: false });
+
+    await player.ready;
+
+    expect(player.themes).toEqual(['night', 'forest', 'sunset', 'candy', 'mono']);
+    expect(player.slots.sort()).toEqual(['accent', 'accent2', 'background', 'ink', 'muted', 'surface']);
+
+    // The middle of the left edge is the background, which every theme colours.
+    const edge = (): number[] => {
+      const context = canvas.getContext('2d') as CanvasRenderingContext2D;
+
+      return [...context.getImageData(2, Math.floor(canvas.height / 2), 1, 1).data.slice(0, 3)];
+    };
+
+    await vi.waitFor(() => expect(edge()).toEqual([0xee, 0xf1, 0xf6]));
+    player.setTheme('forest');
+    await vi.waitFor(() => expect(edge()).toEqual([0x0e, 0x2a, 0x22]));
+    player.setTheme('candy');
+    await vi.waitFor(() => expect(edge()).toEqual([0xf3, 0xe3, 0xff]));
+    player.resetTheme();
+    await vi.waitFor(() => expect(edge()).toEqual([0xee, 0xf1, 0xf6]));
+  });
+
+  test('runs a state machine the pointer drives', async () => {
+    canvas = createCanvas();
+    const entered: string[] = [];
+
+    player = new DotLottie({ canvas, src: machineSrc, stateMachineId: 'StateMachine1' });
+    player.addEventListener('stateEntered', (event) => entered.push(event.name));
+
+    await player.ready;
+
+    expect(player.stateMachines).toEqual(['StateMachine1']);
+
+    const rect = canvas.getBoundingClientRect();
+    // The star is the shape in the middle.
+    const at = { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2, button: 0, bubbles: true };
+
+    // A shape is under the pointer once a frame has drawn it.
+    await sleep(200);
+    canvas.dispatchEvent(new PointerEvent('pointerenter', at));
+    canvas.dispatchEvent(new PointerEvent('pointermove', at));
+    await vi.waitFor(() => expect(player?.currentState).toBe('star H'));
+
+    canvas.dispatchEvent(new PointerEvent('pointerdown', at));
+    window.dispatchEvent(new PointerEvent('pointerup', at));
+    await vi.waitFor(() => expect(player?.currentState).toBe('correct'), { timeout: 5000 });
+    expect(entered).toEqual(['GLOBAL STATE', 'star H', 'Star C', 'correct']);
   });
 });
