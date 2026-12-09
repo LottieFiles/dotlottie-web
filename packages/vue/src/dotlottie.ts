@@ -152,16 +152,16 @@ export const DotLottieVue = defineComponent({
     watch(
       () => loopCount?.value,
       (newVal) => {
-        if (dotLottie && typeof newVal !== 'undefined') {
-          dotLottie.setLoopCount(newVal);
+        if (dotLottie) {
+          dotLottie.setLoopCount(newVal ?? 0);
         }
       },
     );
     watch(
       () => mode?.value,
       (newVal) => {
-        if (dotLottie && typeof newVal !== 'undefined') {
-          dotLottie.setMode(newVal);
+        if (dotLottie) {
+          dotLottie.setMode(newVal ?? 'forward');
         }
       },
     );
@@ -191,8 +191,8 @@ export const DotLottieVue = defineComponent({
     watch(
       () => volume?.value,
       (newVal) => {
-        if (dotLottie && typeof newVal !== 'undefined') {
-          dotLottie.setVolume(newVal);
+        if (dotLottie) {
+          dotLottie.setVolume(newVal ?? 1);
         }
       },
     );
