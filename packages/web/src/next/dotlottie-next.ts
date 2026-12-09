@@ -46,6 +46,9 @@ export type EventListener = (event: PlayerEvent) => void;
 /** A number, a vector as two numbers, or a colour as red, green and blue from 0 to 1. */
 export type SlotValue = number | [number, number] | [number, number, number];
 
+/** What draws the canvas: `software` in memory, `webgpu` on the GPU. */
+export type Renderer = 'software' | 'webgpu';
+
 export interface Config {
   /** The id of the animation to show, when the file holds several. */
   animationId?: string;
@@ -63,6 +66,12 @@ export interface Config {
   input?: boolean;
   /** Defaults to true. */
   loop?: boolean;
+  /**
+   * What draws the canvas. Defaults to `software`. `webgpu` draws on the GPU where the browser and its GPU can, and
+   * in memory where they cannot: read `renderer` once ready. A canvas is drawn one way for as long as it lives, so
+   * another renderer needs another canvas.
+   */
+  renderer?: Renderer;
   /** Whether a file's own script is started when it loads. Defaults to true. */
   scripts?: boolean;
   speed?: number;
@@ -94,6 +103,8 @@ export class DotLottie {
 
   private _player: WebPlayer | null = null;
 
+  private _renderer: Renderer | undefined;
+
   private _resizeObserver: ResizeObserver | null = null;
 
   private _isDestroyed = false;
@@ -116,6 +127,11 @@ export class DotLottie {
   /** Starts fetching and compiling the WebAssembly before any player is made. */
   public static preload(): Promise<void> {
     return wasmLoader().load();
+  }
+
+  /** What draws the canvas, once the player is ready. */
+  public get renderer(): Renderer | undefined {
+    return this._renderer;
   }
 
   public get isLoaded(): boolean {
@@ -376,7 +392,13 @@ export class DotLottie {
       if (this._isDestroyed) return;
 
       this._fit();
-      const player = new WebPlayer(this._canvas);
+      const player = await this._create(config.renderer ?? 'software');
+
+      if (this._isDestroyed) {
+        player.free();
+
+        return;
+      }
 
       this._player = player;
       player.setListener((type: EventType, name: string, value: number) => this._dispatch(type, name, value));
@@ -412,6 +434,25 @@ export class DotLottie {
     } else {
       player.pause();
     }
+  }
+
+  /** A player on the canvas, drawn in memory when `renderer` cannot start on it. */
+  private async _create(renderer: Renderer): Promise<WebPlayer> {
+    if (renderer === 'webgpu') {
+      try {
+        const player = await WebPlayer.onGpu(this._canvas);
+
+        this._renderer = 'webgpu';
+
+        return player;
+      } catch (error) {
+        console.warn(`[dotlottie-web] WebGPU cannot draw here, so the canvas is drawn in memory: ${String(error)}`);
+      }
+    }
+
+    this._renderer = 'software';
+
+    return new WebPlayer(this._canvas);
   }
 
   private _dispatch(type: EventType, name: string, value: number): void {

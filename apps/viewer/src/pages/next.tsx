@@ -1,4 +1,4 @@
-import { DotLottie, type EventType, type PlayerEvent } from '@lottiefiles/dotlottie-web/next';
+import { DotLottie, type EventType, type PlayerEvent, type Renderer } from '@lottiefiles/dotlottie-web/next';
 import { type JSX, useCallback, useEffect, useRef, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { Link } from 'react-router-dom';
@@ -43,6 +43,31 @@ const SAMPLES: Sample[] = [
     hint: 'Six colours, five themes. Pick one from the list.',
   },
 ];
+
+const RENDERERS: Array<{ id: Renderer; label: string }> = [
+  { id: 'software', label: 'ThorVG · CPU' },
+  { id: 'webgpu', label: 'Minium · WebGPU' },
+];
+
+/** What is open, kept for the player a change of renderer makes. */
+interface Opened {
+  label: string;
+  sample?: Sample;
+  source: { data?: ArrayBuffer; src?: string };
+}
+
+function asked(): { opened: Opened; renderer: Renderer } {
+  const params = new URLSearchParams(window.location.search);
+  const src = params.get('src');
+  const first = SAMPLES[0];
+
+  return {
+    opened: src
+      ? { label: src.split('/').pop() ?? src, source: { src } }
+      : { label: first.file, sample: first, source: { src: first.url } },
+    renderer: params.get('renderer') === 'webgpu' ? 'webgpu' : 'software',
+  };
+}
 
 const DEFAULT_THEME = 'default';
 const DROP_HINT = 'Drop a .lottie anywhere on the page.';
@@ -127,8 +152,12 @@ export const Next = (): JSX.Element => {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const playerRef = useRef<DotLottie | null>(null);
   const entryId = useRef(0);
-  const [name, setName] = useState(SAMPLES[0].file);
-  const [hint, setHint] = useState(SAMPLES[0].hint);
+  const openedRef = useRef<Opened>(asked().opened);
+  const [renderer, setRenderer] = useState<Renderer>(() => asked().renderer);
+  // Whether the canvas is drawn by another renderer than the one picked, which could not start here.
+  const [isFallback, setIsFallback] = useState(false);
+  const [name, setName] = useState(openedRef.current.label);
+  const [hint, setHint] = useState(openedRef.current.sample?.hint ?? DROP_HINT);
   const [details, setDetails] = useState<Details | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [entries, setEntries] = useState<Entry[]>([]);
@@ -159,19 +188,21 @@ export const Next = (): JSX.Element => {
 
     if (!canvas) return undefined;
 
-    const asked = new URLSearchParams(window.location.search).get('src');
+    const opened = openedRef.current;
     const player = new DotLottie({
       canvas,
-      src: asked ?? SAMPLES[0].url,
+      ...opened.source,
+      renderer,
       // A script is given no clock: this is what makes one run unlike the last.
       values: { seed: Date.now() % 1_000_000 },
     });
 
-    if (asked) {
-      setName(asked.split('/').pop() ?? asked);
-      setHint(DROP_HINT);
-    }
     playerRef.current = player;
+    // The file is the one that was open: its size holds, and the canvas keeps its shape while the player starts.
+    setIsFallback(false);
+    setTheme(undefined);
+    setMachine(undefined);
+    setEntries([]);
 
     const heard = (event: PlayerEvent): void => {
       if (event.type === 'load') setError(null);
@@ -185,14 +216,23 @@ export const Next = (): JSX.Element => {
 
     for (const type of EVENTS) player.addEventListener(type, heard);
     player.ready
-      .then(read)
+      .then(() => {
+        const id = player.stateMachines[0];
+
+        if (opened.sample?.startsMachine && id) {
+          player.startStateMachine(id);
+          setMachine(id);
+        }
+        setIsFallback(player.renderer !== renderer);
+        read();
+      })
       .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
 
     return () => {
       player.destroy();
       playerRef.current = null;
     };
-  }, [read]);
+  }, [read, renderer]);
 
   useEffect(() => {
     let frames = 0;
@@ -222,6 +262,7 @@ export const Next = (): JSX.Element => {
 
       if (!player) return;
 
+      openedRef.current = { label, sample, source };
       setName(label);
       setHint(sample?.hint ?? DROP_HINT);
       setTheme(undefined);
@@ -244,6 +285,19 @@ export const Next = (): JSX.Element => {
     },
     [read],
   );
+
+  const pick = useCallback((choice: Renderer): void => {
+    const url = new URL(window.location.href);
+
+    // The link says which renderer, so it can be passed on.
+    if (choice === 'software') {
+      url.searchParams.delete('renderer');
+    } else {
+      url.searchParams.set('renderer', choice);
+    }
+    window.history.replaceState(null, '', url);
+    setRenderer(choice);
+  }, []);
 
   const onDrop = useCallback(
     (files: File[]): void => {
@@ -308,7 +362,9 @@ export const Next = (): JSX.Element => {
               ref={frameRef}
               className={`relative flex items-center justify-center w-full bg-black ${isFull ? '' : 'rounded-lg overflow-hidden'}`}
             >
+              {/* A canvas is drawn one way for as long as it lives: another renderer gets another canvas. */}
               <canvas
+                key={renderer}
                 ref={canvasRef}
                 style={{ width, aspectRatio: `${ratio}`, touchAction: 'none' }}
                 className="block outline-none select-none"
@@ -332,14 +388,37 @@ export const Next = (): JSX.Element => {
                 </span>
               ) : null}
               <span>{fps} fps</span>
+              <div className="flex items-center gap-1.5 ml-auto">
+                <span>Renderer</span>
+                {RENDERERS.map((choice) => (
+                  <button
+                    key={choice.id}
+                    type="button"
+                    aria-pressed={renderer === choice.id}
+                    onClick={() => pick(choice.id)}
+                    className={`px-2 py-1 rounded border ${
+                      renderer === choice.id
+                        ? 'border-teal-400 text-teal-300 bg-teal-400/10'
+                        : 'border-gray-700 text-gray-300 hover:border-gray-500'
+                    }`}
+                  >
+                    {choice.label}
+                  </button>
+                ))}
+              </div>
               <button
                 type="button"
                 onClick={() => frameRef.current?.requestFullscreen()}
-                className="px-2 py-1 ml-auto text-gray-300 border border-gray-700 rounded hover:border-gray-500"
+                className="px-2 py-1 text-gray-300 border border-gray-700 rounded hover:border-gray-500"
               >
                 Full screen
               </button>
             </div>
+            {isFallback ? (
+              <p className="w-full text-sm text-amber-300">
+                WebGPU cannot draw in this browser, so the canvas is drawn on the CPU.
+              </p>
+            ) : null}
             <p className="w-full text-sm text-gray-300">{hint}</p>
           </div>
 

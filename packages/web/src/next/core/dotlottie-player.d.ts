@@ -202,10 +202,22 @@ export class WebPlayer {
    */
   marker(name: string): Float32Array | undefined;
   /**
+   * A player that draws in memory and puts the pixels on the canvas.
+   *
    * # Errors
    * When the canvas cannot be drawn into or its size is out of range.
    */
   constructor(canvas: HTMLCanvasElement);
+  /**
+   * A player that draws the canvas on the GPU, with WebGPU.
+   *
+   * # Errors
+   * When the canvas's size is out of range, the browser has no WebGPU
+   * or no GPU renderer runs on its adapter. The canvas can still be
+   * given to `new` then, unless it is the canvas's WebGPU context that
+   * was refused.
+   */
+  static onGpu(canvas: HTMLCanvasElement): Promise<WebPlayer>;
   pause(): void;
   play(): void;
   /**
@@ -365,23 +377,17 @@ export class WebPlayer {
    * frame.
    */
   wheel(x: number, y: number): void;
+  /**
+   * The name of what draws the frames: `thorvg` in memory, `minium` on
+   * the GPU.
+   */
+  readonly renderer: string;
 }
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
   readonly memory: WebAssembly.Memory;
-  readonly __wbg_compinfo_free: (a: number, b: number) => void;
-  readonly __wbg_get_compinfo_end: (a: number) => number;
-  readonly __wbg_get_compinfo_fps: (a: number) => number;
-  readonly __wbg_get_compinfo_height: (a: number) => number;
-  readonly __wbg_get_compinfo_start: (a: number) => number;
-  readonly __wbg_get_compinfo_width: (a: number) => number;
-  readonly __wbg_set_compinfo_end: (a: number, b: number) => void;
-  readonly __wbg_set_compinfo_fps: (a: number, b: number) => void;
-  readonly __wbg_set_compinfo_height: (a: number, b: number) => void;
-  readonly __wbg_set_compinfo_start: (a: number, b: number) => void;
-  readonly __wbg_set_compinfo_width: (a: number, b: number) => void;
   readonly __wbg_webplayer_free: (a: number, b: number) => void;
   readonly webplayer_allowScripts: (a: number, b: number) => void;
   readonly webplayer_animation: (a: number) => [number, number];
@@ -389,7 +395,9 @@ export interface InitOutput {
   readonly webplayer_audioAssetBytes: (a: number, b: bigint) => [number, number];
   readonly webplayer_audioVoiceIds: (a: number) => [number, number];
   readonly webplayer_audioVoiceStates: (a: number) => [number, number];
+  readonly webplayer_currentState: (a: number) => [number, number];
   readonly webplayer_currentTime: (a: number) => number;
+  readonly webplayer_fire: (a: number, b: number, c: number) => number;
   readonly webplayer_info: (a: number) => number;
   readonly webplayer_isPlaying: (a: number) => number;
   readonly webplayer_isScripted: (a: number) => number;
@@ -398,6 +406,7 @@ export interface InitOutput {
   readonly webplayer_loadFont: (a: number, b: number, c: number) => number;
   readonly webplayer_marker: (a: number, b: number, c: number) => [number, number];
   readonly webplayer_new: (a: any) => [number, number, number];
+  readonly webplayer_onGpu: (a: any) => any;
   readonly webplayer_pause: (a: number) => void;
   readonly webplayer_play: (a: number) => void;
   readonly webplayer_pointerDown: (a: number, b: number, c: number, d: number) => void;
@@ -405,6 +414,7 @@ export interface InitOutput {
   readonly webplayer_pointerExit: (a: number, b: number, c: number) => void;
   readonly webplayer_pointerMove: (a: number, b: number, c: number) => void;
   readonly webplayer_pointerUp: (a: number, b: number, c: number, d: number) => void;
+  readonly webplayer_renderer: (a: number) => [number, number];
   readonly webplayer_resetSlot: (a: number, b: number, c: number) => [number, number];
   readonly webplayer_resetTheme: (a: number) => [number, number];
   readonly webplayer_resize: (a: number, b: number, c: number) => [number, number];
@@ -415,8 +425,10 @@ export interface InitOutput {
   readonly webplayer_seek: (a: number, b: number) => void;
   readonly webplayer_setAnimation: (a: number, b: number, c: number) => [number, number, number];
   readonly webplayer_setBackgroundColor: (a: number, b: number, c: number, d: number, e: number) => void;
+  readonly webplayer_setBooleanInput: (a: number, b: number, c: number, d: number) => number;
   readonly webplayer_setListener: (a: number, b: number) => void;
   readonly webplayer_setLoop: (a: number, b: number) => void;
+  readonly webplayer_setNumericInput: (a: number, b: number, c: number, d: number) => number;
   readonly webplayer_setScript: (a: number, b: number, c: number) => [number, number];
   readonly webplayer_setScriptValue: (a: number, b: number, c: number, d: number) => void;
   readonly webplayer_setSlotColor: (
@@ -430,27 +442,27 @@ export interface InitOutput {
   readonly webplayer_setSlotScalar: (a: number, b: number, c: number, d: number) => [number, number];
   readonly webplayer_setSlotVector: (a: number, b: number, c: number, d: number, e: number) => [number, number];
   readonly webplayer_setSpeed: (a: number, b: number) => void;
+  readonly webplayer_setStringInput: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly webplayer_setTheme: (a: number, b: number, c: number) => [number, number];
   readonly webplayer_slotKind: (a: number, b: number, c: number) => [number, number];
   readonly webplayer_slots: (a: number) => [number, number];
-  readonly webplayer_stopScript: (a: number) => void;
-  readonly webplayer_themes: (a: number) => [number, number];
-  readonly webplayer_wheel: (a: number, b: number, c: number) => void;
-  readonly webplayer_currentState: (a: number) => [number, number];
-  readonly webplayer_fire: (a: number, b: number, c: number) => number;
-  readonly webplayer_setBooleanInput: (a: number, b: number, c: number, d: number) => number;
-  readonly webplayer_setNumericInput: (a: number, b: number, c: number, d: number) => number;
-  readonly webplayer_setStringInput: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly webplayer_startStateMachine: (a: number, b: number, c: number) => [number, number];
   readonly webplayer_stateMachines: (a: number) => [number, number];
+  readonly webplayer_stopScript: (a: number) => void;
   readonly webplayer_stopStateMachine: (a: number) => void;
-  readonly __wbg_get_streamconfig_buffer_size: (a: number) => number;
-  readonly __wbg_get_streamconfig_channels: (a: number) => number;
-  readonly __wbg_get_streamconfig_sample_rate: (a: number) => number;
-  readonly __wbg_set_streamconfig_buffer_size: (a: number, b: number) => void;
-  readonly __wbg_set_streamconfig_channels: (a: number, b: number) => void;
-  readonly __wbg_set_streamconfig_sample_rate: (a: number, b: number) => void;
-  readonly __wbg_streamconfig_free: (a: number, b: number) => void;
+  readonly webplayer_themes: (a: number) => [number, number];
+  readonly webplayer_wheel: (a: number, b: number, c: number) => void;
+  readonly __wbg_compinfo_free: (a: number, b: number) => void;
+  readonly __wbg_get_compinfo_end: (a: number) => number;
+  readonly __wbg_get_compinfo_fps: (a: number) => number;
+  readonly __wbg_get_compinfo_height: (a: number) => number;
+  readonly __wbg_get_compinfo_start: (a: number) => number;
+  readonly __wbg_get_compinfo_width: (a: number) => number;
+  readonly __wbg_set_compinfo_end: (a: number, b: number) => void;
+  readonly __wbg_set_compinfo_fps: (a: number, b: number) => void;
+  readonly __wbg_set_compinfo_height: (a: number, b: number) => void;
+  readonly __wbg_set_compinfo_start: (a: number, b: number) => void;
+  readonly __wbg_set_compinfo_width: (a: number, b: number) => void;
   readonly emscripten_webgl_get_current_context: () => number;
   readonly emscripten_webgl_make_context_current: (a: number) => number;
   readonly glActiveTexture: (a: number) => void;
@@ -579,10 +591,33 @@ export interface InitOutput {
   readonly _ZNSt3__25mutex6unlockEv: (a: number) => void;
   readonly _ZNSt3__25mutexD1Ev: (a: number) => number;
   readonly __cxa_thread_atexit: (a: number, b: number, c: number) => number;
+  readonly __wbg_get_streamconfig_buffer_size: (a: number) => number;
+  readonly __wbg_get_streamconfig_channels: (a: number) => number;
+  readonly __wbg_get_streamconfig_sample_rate: (a: number) => number;
+  readonly __wbg_set_streamconfig_buffer_size: (a: number, b: number) => void;
+  readonly __wbg_set_streamconfig_channels: (a: number, b: number) => void;
+  readonly __wbg_set_streamconfig_sample_rate: (a: number, b: number) => void;
+  readonly __wbg_streamconfig_free: (a: number, b: number) => void;
   readonly wasm_bindgen_1699739f8497c7e1___convert__closures_____invoke___f64______true_: (
     a: number,
     b: number,
     c: number,
+  ) => void;
+  readonly wasm_bindgen_1699739f8497c7e1___convert__closures_____invoke___wasm_bindgen_1699739f8497c7e1___JsValue__core_ed718c3d60ebd546___result__Result_____wasm_bindgen_1699739f8497c7e1___JsError___true_: (
+    a: number,
+    b: number,
+    c: any,
+  ) => [number, number];
+  readonly wasm_bindgen_1699739f8497c7e1___convert__closures_____invoke___js_sys_b3916f1407908e12___Function_fn_wasm_bindgen_1699739f8497c7e1___JsValue_____wasm_bindgen_1699739f8497c7e1___sys__Undefined___js_sys_b3916f1407908e12___Function_fn_wasm_bindgen_1699739f8497c7e1___JsValue_____wasm_bindgen_1699739f8497c7e1___sys__Undefined_______true_: (
+    a: number,
+    b: number,
+    c: any,
+    d: any,
+  ) => void;
+  readonly wasm_bindgen_1699739f8497c7e1___convert__closures_____invoke___wasm_bindgen_1699739f8497c7e1___JsValue______true_: (
+    a: number,
+    b: number,
+    c: any,
   ) => void;
   readonly wasm_bindgen_1699739f8497c7e1___convert__closures_____invoke_______true_: (a: number, b: number) => void;
   readonly __wbindgen_malloc_command_export: (a: number, b: number) => number;

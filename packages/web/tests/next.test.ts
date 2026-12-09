@@ -40,6 +40,7 @@ describe('DotLottie (next)', () => {
     await player.ready;
 
     expect(player.isLoaded).toBe(true);
+    expect(player.renderer).toBe('software');
     expect(player.duration).toBeGreaterThan(0);
     expect(player.animations.length).toBeGreaterThan(0);
     await vi.waitFor(() => expect(player?.currentTime).toBeGreaterThan(0));
@@ -49,6 +50,31 @@ describe('DotLottie (next)', () => {
     expect(player.isPlaying).toBe(false);
     player.seek(0);
     expect(player.currentTime).toBe(0);
+  });
+
+  test('draws on the GPU when asked to, and in memory where it cannot', async () => {
+    canvas = createCanvas();
+    player = new DotLottie({ canvas, src, renderer: 'webgpu' });
+
+    await player.ready;
+
+    expect(['software', 'webgpu']).toContain(player.renderer);
+    await vi.waitFor(() => expect(player?.currentTime).toBeGreaterThan(0));
+    // A WebGPU canvas holds a frame only until the page shows it: it is read in the frame it was drawn in.
+    const isShown = await new Promise<boolean>((resolve) => {
+      requestAnimationFrame(() => {
+        const copy = document.createElement('canvas');
+
+        copy.width = canvas.width;
+        copy.height = canvas.height;
+        const context = copy.getContext('2d') as CanvasRenderingContext2D;
+
+        context.drawImage(canvas, 0, 0);
+        resolve(context.getImageData(0, 0, copy.width, copy.height).data.some((channel) => channel !== 0));
+      });
+    });
+
+    expect(isShown).toBe(true);
   });
 
   test('says so when a file does not load', async () => {
