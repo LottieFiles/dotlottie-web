@@ -310,3 +310,34 @@ describe('DotLottieVue themeId', () => {
     expect(setTheme).toHaveBeenLastCalledWith('');
   });
 });
+
+describe('DotLottieVue removed playback props', () => {
+  test('restores the default mode, loop count and volume when the props are removed', async () => {
+    const props = reactive<{ src: string; loop: boolean; mode?: 'reverse'; loopCount?: number; volume?: number }>({
+      src: lottieSrc,
+      loop: true,
+      mode: 'reverse',
+      loopCount: 3,
+      volume: 0.5,
+    });
+    const { instance } = mount(props);
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+
+    const player = instance();
+
+    const setLoopCount = vi.spyOn(player, 'setLoopCount');
+
+    expect(player.mode).toBe('reverse');
+    expect(player.volume).toBe(0.5);
+
+    props.mode = undefined;
+    props.loopCount = undefined;
+    props.volume = undefined;
+    await nextTick();
+
+    expect(player.mode).toBe('forward');
+    expect(player.volume).toBe(1);
+    expect(setLoopCount).toHaveBeenLastCalledWith(0);
+  });
+});
