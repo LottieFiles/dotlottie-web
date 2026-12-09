@@ -2,6 +2,11 @@ import { DotLottie, type EventType, type PlayerEvent } from '@lottiefiles/dotlot
 import { type JSX, useCallback, useEffect, useRef, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { Link } from 'react-router-dom';
+// Each is served under a name made from its bytes: a browser that kept the last deploy's cannot show it for this one's.
+import bounceUrl from '../../../../fixtures/script.lottie?url';
+import machineUrl from '../../../../fixtures/sm.lottie?url';
+import themesUrl from '../../../../fixtures/themes.lottie?url';
+import treadsUrl from '../../../../fixtures/treads.lottie?url';
 import wasmUrl from '../../../../packages/web/src/next/core/dotlottie-player.wasm?url';
 
 DotLottie.setWasmUrl(wasmUrl);
@@ -13,22 +18,30 @@ interface Sample {
   label: string;
   /** Starts the file's first state machine once it has loaded. */
   startsMachine?: boolean;
+  url: string;
 }
 
 const SAMPLES: Sample[] = [
   {
     file: 'treads.lottie',
+    url: treadsUrl,
     label: 'Treads',
     hint: 'A game in one file. WASD or the arrows drive, the pointer aims, hold it down to fire. On a touch screen, hold where to go.',
   },
-  { file: 'script.lottie', label: 'Bounce', hint: 'A script. Press the canvas to drop another ball.' },
+  { file: 'script.lottie', url: bounceUrl, label: 'Bounce', hint: 'A script. Press the canvas to drop another ball.' },
   {
     file: 'sm.lottie',
+    url: machineUrl,
     label: 'State machine',
     hint: 'A state machine. Hover a shape, then pick the star.',
     startsMachine: true,
   },
-  { file: 'themes.lottie', label: 'Themes', hint: 'Six colours, five themes. Pick one from the list.' },
+  {
+    file: 'themes.lottie',
+    url: themesUrl,
+    label: 'Themes',
+    hint: 'Six colours, five themes. Pick one from the list.',
+  },
 ];
 
 const DEFAULT_THEME = 'default';
@@ -65,10 +78,6 @@ interface Entry {
   id: number;
   text: string;
   type: EventType;
-}
-
-function sampleUrl(file: string): string {
-  return `${import.meta.env.BASE_URL}${file}`;
 }
 
 function describe(event: PlayerEvent): string {
@@ -153,7 +162,7 @@ export const Next = (): JSX.Element => {
     const asked = new URLSearchParams(window.location.search).get('src');
     const player = new DotLottie({
       canvas,
-      src: asked ?? sampleUrl(SAMPLES[0].file),
+      src: asked ?? SAMPLES[0].url,
       // A script is given no clock: this is what makes one run unlike the last.
       values: { seed: Date.now() % 1_000_000 },
     });
@@ -273,7 +282,7 @@ export const Next = (): JSX.Element => {
               <button
                 key={sample.file}
                 type="button"
-                onClick={() => open({ src: sampleUrl(sample.file) }, sample.file, sample)}
+                onClick={() => open({ src: sample.url }, sample.file, sample)}
                 className={`px-3 py-1.5 text-sm rounded-md border ${
                   name === sample.file
                     ? 'border-teal-400 text-teal-300 bg-teal-400/10'
