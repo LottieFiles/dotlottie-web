@@ -34,10 +34,15 @@
       "types": "./dist/webgpu/index.d.ts",
       "default": "./dist/webgpu/index.js"
     },
+    "./next": {
+      "types": "./dist/next/index.d.ts",
+      "default": "./dist/next/index.js"
+    },
     "./dotlottie.worker.js": "./dist/dotlottie.worker.js",
     "./dotlottie-player.wasm": "./dist/dotlottie-player.wasm",
     "./webgl/dotlottie-player.wasm": "./dist/webgl/dotlottie-player.wasm",
-    "./webgpu/dotlottie-player.wasm": "./dist/webgpu/dotlottie-player.wasm"
+    "./webgpu/dotlottie-player.wasm": "./dist/webgpu/dotlottie-player.wasm",
+    "./next/dotlottie-player.wasm": "./dist/next/dotlottie-player.wasm"
   },
   "files": [
     "dist"

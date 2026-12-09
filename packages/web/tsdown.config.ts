@@ -69,4 +69,17 @@ export default [
       );
     },
   }),
+  defineConfig({
+    ...sharedConfig,
+    entry: { 'next/index': './src/next/index.ts' },
+    onSuccess: async () => {
+      const dir = path.resolve(__dirname, 'dist/next');
+
+      await fs.promises.mkdir(dir, { recursive: true });
+      await fs.promises.copyFile(
+        path.resolve(__dirname, 'src/next/core/dotlottie-player.wasm'),
+        path.resolve(dir, 'dotlottie-player.wasm'),
+      );
+    },
+  }),
 ];
