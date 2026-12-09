@@ -1,0 +1,386 @@
+import { DotLottie, type EventType, type PlayerEvent } from '@lottiefiles/dotlottie-web/next';
+import { type JSX, useCallback, useEffect, useRef, useState } from 'react';
+import { useDropzone } from 'react-dropzone';
+import { Link } from 'react-router-dom';
+import wasmUrl from '../../../../packages/web/src/next/core/dotlottie-player.wasm?url';
+
+DotLottie.setWasmUrl(wasmUrl);
+
+const SAMPLES = [
+  { file: 'treads.lottie', label: 'Treads', note: 'a game' },
+  { file: 'script.lottie', label: 'Bounce', note: 'a script' },
+  { file: 'multi_themes.lottie', label: 'Themes', note: 'themes' },
+  { file: 'exploding_pigeon.lottie', label: 'Pigeon', note: 'a state machine' },
+];
+
+const EVENTS: EventType[] = [
+  'load',
+  'loadError',
+  'emit',
+  'log',
+  'scriptStopped',
+  'stateEntered',
+  'stateLeft',
+  'custom',
+  'openUrl',
+  'machineStarted',
+  'machineStopped',
+  'machineLooped',
+];
+
+interface Details {
+  animationId?: string;
+  animations: string[];
+  height: number;
+  isScripted: boolean;
+  scriptError?: string;
+  scripts: string[];
+  stateMachines: string[];
+  themes: string[];
+  width: number;
+}
+
+interface Entry {
+  id: number;
+  text: string;
+  type: EventType;
+}
+
+function sampleUrl(file: string): string {
+  return `${import.meta.env.BASE_URL}${file}`;
+}
+
+function describe(event: PlayerEvent): string {
+  if (event.type === 'emit') return `${event.name} = ${event.value}`;
+
+  return event.name;
+}
+
+function Chips({
+  active,
+  items,
+  onPick,
+  title,
+}: {
+  active?: string;
+  items: string[];
+  onPick: (item: string) => void;
+  title: string;
+}): JSX.Element | null {
+  if (items.length === 0) return null;
+
+  return (
+    <section>
+      <h2 className="mb-2 text-xs font-semibold tracking-widest text-gray-500 uppercase">{title}</h2>
+      <div className="flex flex-wrap gap-1.5">
+        {items.map((item) => (
+          <button
+            key={item}
+            type="button"
+            onClick={() => onPick(item)}
+            className={`px-2 py-1 font-mono text-xs rounded border ${
+              item === active
+                ? 'border-teal-400 text-teal-300 bg-teal-400/10'
+                : 'border-gray-700 text-gray-300 hover:border-gray-500'
+            }`}
+          >
+            {item}
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export const Next = (): JSX.Element => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const frameRef = useRef<HTMLDivElement | null>(null);
+  const playerRef = useRef<DotLottie | null>(null);
+  const entryId = useRef(0);
+  const [name, setName] = useState(SAMPLES[0].file);
+  const [details, setDetails] = useState<Details | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [fps, setFps] = useState(0);
+  const [isFull, setIsFull] = useState(false);
+  const [theme, setTheme] = useState<string | undefined>();
+  const [machine, setMachine] = useState<string | undefined>();
+
+  const read = useCallback((): void => {
+    const player = playerRef.current;
+
+    if (!player?.isLoaded) return;
+
+    setDetails({
+      animationId: player.animationId,
+      animations: player.animations,
+      ...player.size,
+      isScripted: player.isScripted,
+      scriptError: player.scriptError,
+      scripts: player.scripts,
+      stateMachines: player.stateMachines,
+      themes: player.themes,
+    });
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+
+    if (!canvas) return undefined;
+
+    const asked = new URLSearchParams(window.location.search).get('src');
+    const player = new DotLottie({
+      canvas,
+      src: asked ?? sampleUrl(SAMPLES[0].file),
+      // A script is given no clock: this is what makes one run unlike the last.
+      values: { seed: Date.now() % 1_000_000 },
+    });
+
+    if (asked) setName(asked.split('/').pop() ?? asked);
+    playerRef.current = player;
+
+    const heard = (event: PlayerEvent): void => {
+      if (event.type === 'load') setError(null);
+      if (event.type === 'loadError') setError(event.name);
+      if (event.type === 'load' || event.type === 'scriptStopped') read();
+      entryId.current += 1;
+      const entry = { id: entryId.current, type: event.type, text: describe(event) };
+
+      setEntries((before) => [entry, ...before].slice(0, 80));
+    };
+
+    for (const type of EVENTS) player.addEventListener(type, heard);
+    player.ready
+      .then(read)
+      .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
+
+    return () => {
+      player.destroy();
+      playerRef.current = null;
+    };
+  }, [read]);
+
+  useEffect(() => {
+    let frames = 0;
+    let since = performance.now();
+    let handle = requestAnimationFrame(function count(now) {
+      frames += 1;
+      if (now - since >= 500) {
+        setFps(Math.round((frames * 1000) / (now - since)));
+        frames = 0;
+        since = now;
+      }
+      handle = requestAnimationFrame(count);
+    });
+    const onFull = (): void => setIsFull(document.fullscreenElement === frameRef.current);
+
+    document.addEventListener('fullscreenchange', onFull);
+
+    return () => {
+      cancelAnimationFrame(handle);
+      document.removeEventListener('fullscreenchange', onFull);
+    };
+  }, []);
+
+  const open = useCallback(
+    (source: { data?: ArrayBuffer; src?: string }, label: string): void => {
+      const player = playerRef.current;
+
+      if (!player) return;
+
+      setName(label);
+      setTheme(undefined);
+      setMachine(undefined);
+      setEntries([]);
+      player.setValue('seed', Date.now() % 1_000_000);
+      player
+        .load(source)
+        .then(read)
+        .catch((reason: unknown) => setError(reason instanceof Error ? reason.message : String(reason)));
+    },
+    [read],
+  );
+
+  const onDrop = useCallback(
+    (files: File[]): void => {
+      const file = files[0];
+
+      if (!file) return;
+
+      file.arrayBuffer().then((data) => open({ data }, file.name));
+    },
+    [open],
+  );
+
+  const {
+    getInputProps,
+    getRootProps,
+    isDragActive,
+    open: browse,
+  } = useDropzone({ onDrop, noClick: true, noKeyboard: true });
+
+  const ratio = details && details.height > 0 ? details.width / details.height : 1.5;
+  const width = isFull ? `min(100vw, calc(100vh * ${ratio}))` : `min(100%, 960px, calc((100vh - 9rem) * ${ratio}))`;
+
+  return (
+    <div {...getRootProps()} className="min-h-screen text-gray-100 bg-gray-950">
+      <input {...getInputProps()} />
+      <div className="flex flex-col gap-4 p-4 pt-12 mx-auto max-w-7xl">
+        <header className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Link to="/" className="text-sm text-gray-400 hover:text-gray-200">
+            &larr; Viewer
+          </Link>
+          <h1 className="text-lg font-bold">
+            Next player <span className="ml-1 text-xs font-normal text-teal-300">preview</span>
+          </h1>
+          <div className="flex flex-wrap items-center gap-1.5 ml-auto">
+            {SAMPLES.map((sample) => (
+              <button
+                key={sample.file}
+                type="button"
+                title={sample.note}
+                onClick={() => open({ src: sampleUrl(sample.file) }, sample.file)}
+                className={`px-3 py-1.5 text-sm rounded-md border ${
+                  name === sample.file
+                    ? 'border-teal-400 text-teal-300 bg-teal-400/10'
+                    : 'border-gray-700 text-gray-300 hover:border-gray-500'
+                }`}
+              >
+                {sample.label}
+              </button>
+            ))}
+            <button
+              type="button"
+              onClick={browse}
+              className="px-3 py-1.5 text-sm font-semibold text-gray-950 bg-teal-400 rounded-md hover:bg-teal-300"
+            >
+              Open a .lottie
+            </button>
+          </div>
+        </header>
+
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="flex flex-col items-center gap-2">
+            <div
+              ref={frameRef}
+              className={`relative flex items-center justify-center w-full bg-black ${isFull ? '' : 'rounded-lg overflow-hidden'}`}
+            >
+              <canvas
+                ref={canvasRef}
+                style={{ width, aspectRatio: `${ratio}`, touchAction: 'none' }}
+                className="block outline-none select-none"
+              />
+              {isDragActive ? (
+                <div className="absolute inset-0 flex items-center justify-center text-lg font-semibold border-2 border-teal-400 border-dashed rounded-lg bg-gray-950/80">
+                  Drop it to play it
+                </div>
+              ) : null}
+              {error ? (
+                <div className="absolute inset-x-0 bottom-0 p-3 font-mono text-sm text-red-200 bg-red-950/90">
+                  {error}
+                </div>
+              ) : null}
+            </div>
+            <div className="flex items-center w-full gap-3 font-mono text-xs text-gray-500">
+              <span className="text-gray-300 truncate">{name}</span>
+              {details ? (
+                <span>
+                  {details.width} &times; {details.height}
+                </span>
+              ) : null}
+              <span>{fps} fps</span>
+              <span className="hidden sm:inline">drop a file anywhere on the page</span>
+              <button
+                type="button"
+                onClick={() => frameRef.current?.requestFullscreen()}
+                className="px-2 py-1 ml-auto text-gray-300 border border-gray-700 rounded hover:border-gray-500"
+              >
+                Full screen
+              </button>
+            </div>
+          </div>
+
+          <aside className="flex flex-col gap-4 text-sm">
+            <section>
+              <h2 className="mb-2 text-xs font-semibold tracking-widest text-gray-500 uppercase">Script</h2>
+              {details && details.scripts.length > 0 ? (
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`w-2 h-2 rounded-full ${details.isScripted ? 'bg-teal-400' : 'bg-gray-600'}`}
+                    aria-hidden="true"
+                  />
+                  <span className="font-mono text-xs">{details.scripts.join(', ')}</span>
+                  <span className="text-xs text-gray-500">{details.isScripted ? 'running' : 'stopped'}</span>
+                </div>
+              ) : (
+                <p className="text-xs text-gray-500">This file carries none.</p>
+              )}
+              {details?.scriptError ? (
+                <p className="mt-1 font-mono text-xs text-red-300">{details.scriptError}</p>
+              ) : null}
+            </section>
+
+            <Chips
+              title="Animations"
+              items={details?.animations ?? []}
+              active={details?.animationId}
+              onPick={(id) => {
+                playerRef.current?.setAnimation(id);
+                read();
+              }}
+            />
+            <Chips
+              title="Themes"
+              items={details?.themes ?? []}
+              active={theme}
+              onPick={(id) => {
+                if (id === theme) {
+                  playerRef.current?.resetTheme();
+                  setTheme(undefined);
+                } else {
+                  playerRef.current?.setTheme(id);
+                  setTheme(id);
+                }
+              }}
+            />
+            <Chips
+              title="State machines"
+              items={details?.stateMachines ?? []}
+              active={machine}
+              onPick={(id) => {
+                if (id === machine) {
+                  playerRef.current?.stopStateMachine();
+                  setMachine(undefined);
+                } else {
+                  playerRef.current?.startStateMachine(id);
+                  setMachine(id);
+                }
+              }}
+            />
+
+            <section className="flex flex-col min-h-0">
+              <h2 className="mb-2 text-xs font-semibold tracking-widest text-gray-500 uppercase">
+                What the player says
+              </h2>
+              <ol className="overflow-y-auto font-mono text-xs border border-gray-800 rounded-md max-h-72 bg-gray-900/60">
+                {entries.length === 0 ? <li className="px-2 py-1.5 text-gray-600">Nothing yet.</li> : null}
+                {entries.map((entry) => (
+                  <li key={entry.id} className="flex gap-2 px-2 py-1 border-b border-gray-800/70 last:border-b-0">
+                    <span
+                      className={
+                        entry.type === 'loadError' || entry.type === 'scriptStopped' ? 'text-red-300' : 'text-teal-300'
+                      }
+                    >
+                      {entry.type}
+                    </span>
+                    <span className="text-gray-300 break-all">{entry.text}</span>
+                  </li>
+                ))}
+              </ol>
+            </section>
+          </aside>
+        </div>
+      </div>
+    </div>
+  );
+};

@@ -6,6 +6,7 @@ import { BrowserRouter, Route, Routes } from 'react-router-dom';
 import { Embed } from './pages/embed';
 import { Home } from './pages/home';
 import { List } from './pages/list';
+import { Next } from './pages/next';
 import { Perf } from './pages/perf';
 import { Playground } from './pages/playground';
 import store from './store';
@@ -20,6 +21,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="/perf-test" element={<Perf />} />
           <Route path="/playground" element={<Playground />} />
           <Route path="/embed" element={<Embed />} />
+          <Route path="/next" element={<Next />} />
         </Routes>
       </BrowserRouter>
     </Provider>

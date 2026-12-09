@@ -10,6 +10,8 @@ DotLottie.setWasmUrl(wasmUrl);
 const src = new URL('../../../fixtures/test.lottie', import.meta.url).href;
 // Balls that bounce: one at the start, one more for each press of the pointer.
 const scriptSrc = new URL('../../../fixtures/script.lottie', import.meta.url).href;
+// A game: tanks, each a pile of sprites, that a script drives; a press starts it.
+const gameSrc = new URL('../../../fixtures/treads.lottie', import.meta.url).href;
 
 describe('DotLottie (next)', () => {
   let canvas: HTMLCanvasElement;
@@ -86,5 +88,35 @@ describe('DotLottie (next)', () => {
 
     player.stopScript();
     expect(player.isScripted).toBe(false);
+  });
+
+  test('plays a game that is one dotLottie', async () => {
+    canvas = createCanvas();
+    const said: PlayerEvent[] = [];
+
+    player = new DotLottie({ canvas, src: gameSrc, values: { seed: 3 } });
+    player.addEventListener('emit', (event) => said.push(event));
+    player.addEventListener('scriptStopped', (event) => said.push(event));
+
+    await player.ready;
+
+    expect(player.animations).toHaveLength(23);
+    expect(player.scripts).toEqual(['treads']);
+    expect(player.isScripted).toBe(true);
+    expect(player.size).toEqual({ width: 960, height: 640 });
+
+    const rect = canvas.getBoundingClientRect();
+    const at = { clientX: rect.left + rect.width / 2, clientY: rect.top + rect.height / 2, button: 0, bubbles: true };
+
+    // Its title waits for a press, then the first wave is called. A press that is over before the next frame
+    // is one the script still hears.
+    canvas.dispatchEvent(new PointerEvent('pointerdown', at));
+    window.dispatchEvent(new PointerEvent('pointerup', at));
+
+    await vi.waitFor(() => expect(said).toContainEqual({ type: 'emit', name: 'start', value: 1 }));
+    await vi.waitFor(() => expect(said).toContainEqual({ type: 'emit', name: 'wave', value: 1 }));
+    expect(player.scriptError).toBeUndefined();
+    expect(said.some((event) => event.type === 'scriptStopped')).toBe(false);
+    expect(isDrawn()).toBe(true);
   });
 });
