@@ -5,7 +5,7 @@ By default, `@lottiefiles/dotlottie-web` ships with pre-built WASM binaries — 
 ### Prerequisites
 
 * [Rust](https://rustup.rs/)
-* [wasm-bindgen-cli](https://rustwasm.github.io/wasm-bindgen/) (installed automatically via `make setup`)
+* [wasm-bindgen-cli](https://wasm-bindgen.github.io/wasm-bindgen/) (installed automatically via `make setup`)
 * `make` (GNU Make or equivalent). On Windows, you can use environments like WSL, MSYS2, or a similar POSIX-compatible shell that provides `make`.
 * A C/LLVM toolchain with `clang`/`clang++` available on your `PATH` (the WASM build uses `clang` as configured in `make/wasm.mk`). On macOS, you can use Xcode command-line tools or install LLVM via Homebrew.
 
