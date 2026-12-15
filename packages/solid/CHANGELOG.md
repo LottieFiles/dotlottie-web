@@ -1,5 +1,33 @@
 # @lottiefiles/dotlottie-solid
 
+## 0.8.4
+### Patch Changes
+
+- b57a470: Restore the full animation frame range when the segment prop is cleared.
+- c2cc2ff: Clear the canvas background color when the `backgroundColor` prop is removed.
+- b61e8ce: Restore the full playback range when the marker prop is cleared.
+- b91cd0c: Restore offscreen freezing when a later `renderConfig` omits `freezeOnOffscreen`.
+- 29fa37a: Apply reactive `mode`, `loop`, `loopCount`, `useFrameInterpolation`, `segment`, `themeId`, and `animationId` updates made before load once the animation loads.
+- aca80fc: Apply the current custom theme data when an animation finishes loading, including after reloads.
+- d99783c: Apply a `stateMachineId` changed while the animation is loading once it finishes loading.
+- cb4b094: Reload the animation when the reactive `data` prop changes to a dotLottie ArrayBuffer or a parsed Lottie JSON object.
+- 4d56b14: Apply changes to the `layout` prop after mounting, including changes made while the player is initializing.
+- 502e900: Apply the current `speed` prop once the animation loads, so a change made while loading is not lost.
+- Updated dependencies [1f4aa63]
+- Updated dependencies [2e793a9]
+- Updated dependencies [6e99f07]
+- Updated dependencies [b91cd0c]
+- Updated dependencies [732ae76]
+- Updated dependencies [ab8d45f]
+- Updated dependencies [a44a4bc]
+- Updated dependencies [fbbfc4b]
+- Updated dependencies [cc78b4e]
+- Updated dependencies [c0e3dfd]
+- Updated dependencies [92e327e]
+- Updated dependencies [42421b1]
+- Updated dependencies [b3d61dc]
+  - @lottiefiles/dotlottie-web@0.84.0
+
 ## 0.8.3
 ### Patch Changes
 
