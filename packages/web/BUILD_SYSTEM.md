@@ -28,12 +28,9 @@ This installs the `wasm32-unknown-unknown` Rust target and `wasm-bindgen-cli` (v
 From the repo root:
 
 ```sh
-# Software renderer only (default)
+# Software renderer only (default). Builds dotlottie-player.wasm and dotlottie-player.simd.wasm,
+# the module loaded instead where the browser supports WASM SIMD. Both share one JS glue file.
 make wasm
-
-# Software renderer with SIMD kernels, loaded instead of the default where the browser supports WASM SIMD.
-# Run it after `make wasm`: it reuses that build's JS glue and fails if the two do not match.
-make wasm-simd
 
 # WebGL2 renderer
 make wasm-webgl
@@ -41,7 +38,7 @@ make wasm-webgl
 # WebGPU renderer
 make wasm-webgpu
 
-# All variants
+# All three variants
 make wasm-all
 
 # Runs pnpm build - Builds all packages and examples
@@ -54,7 +51,6 @@ You can also use the npm scripts from within packages/web:
 
 ```sh
 pnpm wasm:build
-pnpm wasm:build-simd
 pnpm wasm:build-webgl
 pnpm wasm:build-webgpu
 pnpm wasm:build-all

@@ -8,8 +8,7 @@
 # Usage:
 #   make setup       — install Rust target + wasm-bindgen-cli
 #   make build       — run pnpm build
-#   make wasm        — software-renderer build  → src/core/
-#   make wasm-simd   — same, with SIMD kernels  → src/core/dotlottie-player.simd.wasm
+#   make wasm        — software-renderer build  → src/core/ (default + SIMD modules)
 #   make wasm-webgl  — WebGL2 build             → src/webgl/
 #   make wasm-webgpu — WebGPU build             → src/webgpu/
 #   make wasm-all    — all variants
@@ -66,14 +65,13 @@ RESET  := \033[0m
 
 comma := ,
 
-.PHONY: help setup wasm wasm-simd wasm-webgl wasm-webgpu wasm-all build clean
+.PHONY: help setup wasm wasm-webgl wasm-webgpu wasm-all build clean
 
 help:
 	@printf "$(BOLD)$(CYAN)dotlottie-web Custom Build System$(RESET)\n"
 	@printf "$(CYAN)══════════════════════════════════$(RESET)\n\n"
 	@printf "$(BOLD)WASM Targets$(RESET)\n"
-	@printf "  make wasm          — software-renderer build\n"
-	@printf "  make wasm-simd     — software-renderer build with SIMD kernels\n"
+	@printf "  make wasm          — software-renderer build, default and SIMD modules\n"
 	@printf "  make wasm-webgl    — WebGL2 build\n"
 	@printf "  make wasm-webgpu   — WebGPU build\n"
 	@printf "  make wasm-all      — all variants\n\n"
@@ -137,24 +135,22 @@ define wasm_build
 	cp $(3)/dotlottie_rs_bg.wasm.d.ts $(4)/dotlottie-player.wasm.d.ts
 endef
 
-# Software-renderer build — no graphics API required
+# Software-renderer build — no graphics API required. Two modules come out of it:
+# dotlottie-player.wasm, and dotlottie-player.simd.wasm with ThorVG's SIMD kernels,
+# which the loader picks where the browser supports WASM SIMD. Only the .wasm of the
+# SIMD build is kept: it is loaded through the glue of the default build, and the cmp
+# fails the build if the two glue files ever differ.
+WASM_SIMD_STAGE := $(WASM_OUT_BASE)/wasm-simd/web
+
 wasm:
 	$(call print_build_info,Software (core),$(WASM_FEATURES_SW),$(WEB_SRC_CORE))
 	$(call wasm_build,,,$(WASM_OUT_BASE)/wasm,$(WEB_SRC_CORE))
-	@printf "$(BOLD)$(GREEN)✓ Done$(RESET) → $(WEB_SRC_CORE)\n\n"
-
-# Software-renderer build with ThorVG's SIMD kernels. Only the .wasm is kept: it is
-# loaded through the glue of the wasm build, so both must come from the same
-# dotlottie-rs commit and toolchain. The cmp fails the build when they do not.
-WASM_SIMD_STAGE := $(WASM_OUT_BASE)/wasm-simd/web
-
-wasm-simd:
 	$(call print_build_info,Software SIMD (core),$(WASM_FEATURES_SW)$(comma)tvg-simd,$(WEB_SRC_CORE))
 	$(call wasm_build,tvg-simd,,$(WASM_OUT_BASE)/wasm-simd,$(WASM_SIMD_STAGE),--enable-simd)
 	@cmp $(WASM_SIMD_STAGE)/dotlottie-player.js $(WEB_SRC_CORE)/dotlottie-player.js || \
-		{ printf "SIMD glue differs from $(WEB_SRC_CORE)/dotlottie-player.js: run make wasm first\n"; exit 1; }
+		{ printf "The SIMD build's JS glue differs from $(WEB_SRC_CORE)/dotlottie-player.js\n"; exit 1; }
 	cp $(WASM_SIMD_STAGE)/dotlottie-player.wasm $(WEB_SRC_CORE)/dotlottie-player.simd.wasm
-	@printf "$(BOLD)$(GREEN)✓ Done$(RESET) → $(WEB_SRC_CORE)/dotlottie-player.simd.wasm\n\n"
+	@printf "$(BOLD)$(GREEN)✓ Done$(RESET) → $(WEB_SRC_CORE)\n\n"
 
 # WebGL2 build
 wasm-webgl:
@@ -168,8 +164,8 @@ wasm-webgpu:
 	$(call wasm_build,tvg-wg$(comma)webgpu,--cfg=web_sys_unstable_apis,$(WASM_OUT_BASE)/wasm-webgpu,$(WEB_SRC_WEBGPU))
 	@printf "$(BOLD)$(GREEN)✓ Done$(RESET) → $(WEB_SRC_WEBGPU)\n\n"
 
-# Build all variants. wasm-simd runs after wasm: it checks its glue against that build.
-wasm-all: wasm wasm-simd wasm-webgl wasm-webgpu
+# Build all three variants
+wasm-all: wasm wasm-webgl wasm-webgpu
 
 build:
 	pnpm build

@@ -65,7 +65,6 @@
     "type-check": "tsc --noEmit",
     "wasm:setup": "make setup",
     "wasm:build": "make wasm",
-    "wasm:build-simd": "make wasm-simd",
     "wasm:build-webgl": "make wasm-webgl",
     "wasm:build-webgpu": "make wasm-webgpu",
     "wasm:build-all": "make wasm-all",
