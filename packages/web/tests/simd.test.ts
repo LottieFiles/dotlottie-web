@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
-import { DotLottie as DotLottieClass, DotLottieWorker as DotLottieWorkerClass } from '../src';
+import { DotLottie as DotLottieClass, DotLottieWorker as DotLottieWorkerClass, isWasmSimdSupported } from '../src';
 
 import { createCanvas } from './test-utils';
 
@@ -10,6 +10,10 @@ const src = new URL('../../../fixtures/test.lottie', import.meta.url).href;
 
 DotLottieClass.setWasmUrl(simdWasmUrl);
 DotLottieWorkerClass.setWasmUrl(simdWasmUrl);
+
+test('isWasmSimdSupported() is exported and true in the test browser', () => {
+  expect(isWasmSimdSupported()).toBe(true);
+});
 
 describe.each([
   { DotLottie: DotLottieClass, name: 'DotLottie' },

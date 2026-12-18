@@ -2216,7 +2216,8 @@ export class DotLottie {
    * Setting an explicit URL also disables the built-in jsdelivr/unpkg fallback: a failure
    * to load from your URL surfaces as an error instead of falling through to a CDN.
    * It also disables the automatic choice of the SIMD build: the file at `url` is loaded
-   * as is, so point it at `dotlottie-player.simd.wasm` only for browsers with WASM SIMD.
+   * as is, so point it at `dotlottie-player.simd.wasm` only when `isWasmSimdSupported()`
+   * returns true.
    * A load that is already in flight when this is called keeps the URLs it started with.
    * @param url - URL pointing to the dotlottie WASM file
    */
