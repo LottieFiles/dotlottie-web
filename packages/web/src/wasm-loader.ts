@@ -7,8 +7,11 @@ interface WasmUrls {
 }
 
 /**
- * Whether the engine accepts fixed-width SIMD. A module that uses SIMD fails to compile
- * as a whole where it is missing, so this has to be known before choosing a build.
+ * Whether this browser or runtime supports WebAssembly SIMD.
+ *
+ * The player checks this itself when it loads from the default CDN URLs. Use it when you
+ * host the WASM files yourself, to choose which one to pass to `setWasmUrl()`:
+ * `dotlottie-player.simd.wasm` fails to compile where SIMD is missing.
  */
 export function isWasmSimdSupported(): boolean {
   try {

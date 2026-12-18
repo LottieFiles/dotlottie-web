@@ -10,7 +10,6 @@ import { GiNextButton, GiPreviousButton } from 'react-icons/gi';
 import { ImLoop } from 'react-icons/im';
 import { TbZoomIn, TbZoomOut, TbZoomReset } from 'react-icons/tb';
 import { getTrackBackground, Range } from 'react-range';
-import dotLottieWasmUrl from '../../../../packages/web/src/core/dotlottie-player.wasm?url';
 import { useCamera } from '../hooks/use-camera';
 import { useAppDispatch, useAppSelector } from '../store/hooks';
 import {
@@ -26,12 +25,13 @@ import {
   setTotalFrames,
   setVolume,
 } from '../store/viewer-slice';
+import { softwareWasmUrl } from '../utils/wasm-url';
 import DotLottieCDNPlayer from './dotlottie-cdn-player';
 import DotLottieGPUPlayer from './dotlottie-gpu-player';
 import LoadTime from './load-time';
 import { LOTTIE_WEB_VERSION, LottieWeb, type LottieWebHandle } from './lottie-web';
 
-setDotLottieWasmUrl(dotLottieWasmUrl);
+setDotLottieWasmUrl(softwareWasmUrl);
 
 interface PlayersProps {
   onDotLottieChange?: (dotLottie: DotLottie | null) => void;

@@ -65,7 +65,13 @@ Or let the browser start the download even earlier (`crossorigin` is required â€
 
 The version in the URL must match your installed package version â€” the player fetches a version-pinned URL, and a mismatch means the preload can't be reused. If you use `setWasmUrl()`, call it before `preload()` and point the preload tag at the same URL. An explicit URL also disables the jsdelivr/unpkg fallback, so a wrong path now fails with `loadError` instead of silently loading from a CDN.
 
-Browsers with WebAssembly SIMD load `dotlottie-player.simd.wasm` from the same CDN path instead: the same engine, with a faster software rasterizer. `DotLottie.preload()` picks the right file. A preload tag can't, so one that names `dotlottie-player.wasm` is downloaded and then left unused on those browsers; name `dotlottie-player.simd.wasm` in the tag if your visitors are on current browsers. With `setWasmUrl()` the player loads exactly the file you name and makes no such choice.
+Browsers with WebAssembly SIMD load `dotlottie-player.simd.wasm` from the same CDN path instead: the same engine, with a faster software rasterizer. `DotLottie.preload()` picks the right file. A preload tag can't, so one that names `dotlottie-player.wasm` is downloaded and then left unused on those browsers; name `dotlottie-player.simd.wasm` in the tag if your visitors are on current browsers. With `setWasmUrl()` the player loads exactly the file you name and makes no such choice. To keep SIMD when you host the files yourself, choose with `isWasmSimdSupported()`:
+
+```js
+import { DotLottie, isWasmSimdSupported } from '@lottiefiles/dotlottie-web';
+
+DotLottie.setWasmUrl(isWasmSimdSupported() ? '/dotlottie-player.simd.wasm' : '/dotlottie-player.wasm');
+```
 
 ## Strict Content-Security-Policy
 
