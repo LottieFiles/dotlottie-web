@@ -28,7 +28,8 @@ This installs the `wasm32-unknown-unknown` Rust target and `wasm-bindgen-cli` (v
 From the repo root:
 
 ```sh
-# Software renderer only (default)
+# Software renderer only (default). Builds dotlottie-player.wasm and dotlottie-player.simd.wasm,
+# the module loaded instead where the browser supports WASM SIMD. Both share one JS glue file.
 make wasm
 
 # WebGL2 renderer
