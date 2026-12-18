@@ -1,8 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
-import { createWasmLoader } from '../src/wasm-loader';
+import { createWasmLoader, isWasmSimdSupported } from '../src/wasm-loader';
 
 const PRIMARY = 'https://primary.example.com/player.wasm';
 const BACKUP = 'https://backup.example.com/player.wasm';
+const SIMD = {
+  primaryUrl: 'https://primary.example.com/player.simd.wasm',
+  backupUrl: 'https://backup.example.com/player.simd.wasm',
+};
 
 type WasmInitFn = Parameters<typeof createWasmLoader>[0];
 
@@ -304,5 +308,112 @@ describe('createWasmLoader', () => {
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining('primary-err'));
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining('backup-err'));
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining('buffered-err'));
+  });
+
+  describe('SIMD build', () => {
+    const withSimd = (supported: boolean): void => {
+      vi.spyOn(WebAssembly, 'validate').mockReturnValue(supported);
+    };
+
+    it('detects SIMD in the test browser', () => {
+      expect(isWasmSimdSupported()).toBe(true);
+    });
+
+    it('reports no SIMD when the probe module is rejected or validate() throws', () => {
+      const validate = vi.spyOn(WebAssembly, 'validate').mockReturnValue(false);
+
+      expect(isWasmSimdSupported()).toBe(false);
+
+      validate.mockImplementation(() => {
+        throw new Error('blocked');
+      });
+      expect(isWasmSimdSupported()).toBe(false);
+    });
+
+    it('loads the SIMD build first when SIMD is supported', async () => {
+      withSimd(true);
+      initFn.mockResolvedValue(undefined);
+
+      const loader = createWasmLoader(initFn, PRIMARY, BACKUP, SIMD);
+      await expect(loader.load()).resolves.toBeUndefined();
+
+      expect(initFn).toHaveBeenCalledTimes(1);
+      expect(initFn).toHaveBeenCalledWith({ module_or_path: SIMD.primaryUrl });
+    });
+
+    it('never requests the SIMD build without SIMD support', async () => {
+      withSimd(false);
+      initFn.mockResolvedValue(undefined);
+
+      const loader = createWasmLoader(initFn, PRIMARY, BACKUP, SIMD);
+      await loader.load();
+
+      expect(initFn).toHaveBeenCalledTimes(1);
+      expect(initFn).toHaveBeenCalledWith({ module_or_path: PRIMARY });
+    });
+
+    it('retries the SIMD build buffered before giving up on it', async () => {
+      withSimd(true);
+      initFn.mockRejectedValueOnce(new Error('simd-primary-stream'));
+      initFn.mockRejectedValueOnce(new Error('simd-backup-stream'));
+      initFn.mockResolvedValueOnce(undefined);
+      fetchMock.mockResolvedValueOnce(okResponse());
+
+      const loader = createWasmLoader(initFn, PRIMARY, BACKUP, SIMD);
+      await expect(loader.load()).resolves.toBeUndefined();
+
+      expect(initFn).toHaveBeenNthCalledWith(1, { module_or_path: SIMD.primaryUrl });
+      expect(initFn).toHaveBeenNthCalledWith(2, { module_or_path: SIMD.backupUrl });
+      expect(initFn).toHaveBeenNthCalledWith(3, { module_or_path: expect.any(ArrayBuffer) });
+      expect(fetchMock).toHaveBeenCalledWith(SIMD.primaryUrl);
+      expect(initFn).not.toHaveBeenCalledWith({ module_or_path: PRIMARY });
+    });
+
+    it('falls back to the non-SIMD build when every SIMD attempt fails', async () => {
+      withSimd(true);
+      initFn.mockRejectedValueOnce(new Error('simd-primary-stream'));
+      initFn.mockRejectedValueOnce(new Error('simd-backup-stream'));
+      initFn.mockResolvedValueOnce(undefined);
+      fetchMock.mockResolvedValue(notOkResponse());
+
+      const loader = createWasmLoader(initFn, PRIMARY, BACKUP, SIMD);
+      await expect(loader.load()).resolves.toBeUndefined();
+
+      expect(fetchMock).toHaveBeenCalledWith(SIMD.primaryUrl);
+      expect(fetchMock).toHaveBeenCalledWith(SIMD.backupUrl);
+      expect(initFn).toHaveBeenLastCalledWith({ module_or_path: PRIMARY });
+      expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('SIMD WASM load failed'));
+    });
+
+    it('loads an explicit URL as is, without the SIMD build', async () => {
+      withSimd(true);
+      initFn.mockResolvedValue(undefined);
+
+      const loader = createWasmLoader(initFn, PRIMARY, BACKUP, SIMD);
+      loader.setWasmUrl('https://self-hosted.example.com/player.wasm');
+      await loader.load();
+
+      expect(initFn).toHaveBeenCalledTimes(1);
+      expect(initFn).toHaveBeenCalledWith({ module_or_path: 'https://self-hosted.example.com/player.wasm' });
+    });
+
+    it('mid-flight setWasmUrl stops the SIMD attempts that have not started', async () => {
+      withSimd(true);
+      initFn.mockRejectedValueOnce(new Error('simd-primary-stream'));
+      initFn.mockResolvedValueOnce(undefined);
+
+      const loader = createWasmLoader(initFn, PRIMARY, BACKUP, SIMD);
+      const loadPromise = loader.load();
+
+      loader.setWasmUrl('https://changed.example.com/player.wasm');
+
+      await expect(loadPromise).resolves.toBeUndefined();
+
+      expect(initFn).toHaveBeenCalledTimes(2);
+      expect(initFn).toHaveBeenNthCalledWith(1, { module_or_path: SIMD.primaryUrl });
+      // The primary was snapshotted when this load started.
+      expect(initFn).toHaveBeenNthCalledWith(2, { module_or_path: PRIMARY });
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
   });
 });

@@ -32,9 +32,10 @@ export default [
       const dir = path.resolve(__dirname, 'dist');
 
       await fs.promises.mkdir(dir, { recursive: true });
-      await fs.promises.copyFile(
-        path.resolve(__dirname, 'src/core/dotlottie-player.wasm'),
-        path.resolve(dir, 'dotlottie-player.wasm'),
+      await Promise.all(
+        ['dotlottie-player.wasm', 'dotlottie-player.simd.wasm'].map((file) =>
+          fs.promises.copyFile(path.resolve(__dirname, 'src/core', file), path.resolve(dir, file)),
+        ),
       );
 
       // Build the worker script as a standalone file for CSP-compatible self-hosting.
