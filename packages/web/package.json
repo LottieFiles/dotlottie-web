@@ -36,6 +36,7 @@
     },
     "./dotlottie.worker.js": "./dist/dotlottie.worker.js",
     "./dotlottie-player.wasm": "./dist/dotlottie-player.wasm",
+    "./dotlottie-player.simd.wasm": "./dist/dotlottie-player.simd.wasm",
     "./webgl/dotlottie-player.wasm": "./dist/webgl/dotlottie-player.wasm",
     "./webgpu/dotlottie-player.wasm": "./dist/webgpu/dotlottie-player.wasm"
   },
@@ -64,6 +65,7 @@
     "type-check": "tsc --noEmit",
     "wasm:setup": "make setup",
     "wasm:build": "make wasm",
+    "wasm:build-simd": "make wasm-simd",
     "wasm:build-webgl": "make wasm-webgl",
     "wasm:build-webgpu": "make wasm-webgpu",
     "wasm:build-all": "make wasm-all",

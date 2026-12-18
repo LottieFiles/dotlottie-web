@@ -9,9 +9,10 @@
 #   make setup       — install Rust target + wasm-bindgen-cli
 #   make build       — run pnpm build
 #   make wasm        — software-renderer build  → src/core/
+#   make wasm-simd   — same, with SIMD kernels  → src/core/dotlottie-player.simd.wasm
 #   make wasm-webgl  — WebGL2 build             → src/webgl/
 #   make wasm-webgpu — WebGPU build             → src/webgpu/
-#   make wasm-all    — all three variants
+#   make wasm-all    — all variants
 #   make clean       — remove build artefacts
 #
 # Feature flag overrides (pass on command line or edit defaults below):
@@ -65,16 +66,17 @@ RESET  := \033[0m
 
 comma := ,
 
-.PHONY: help setup wasm wasm-webgl wasm-webgpu wasm-all build clean
+.PHONY: help setup wasm wasm-simd wasm-webgl wasm-webgpu wasm-all build clean
 
 help:
 	@printf "$(BOLD)$(CYAN)dotlottie-web Custom Build System$(RESET)\n"
 	@printf "$(CYAN)══════════════════════════════════$(RESET)\n\n"
 	@printf "$(BOLD)WASM Targets$(RESET)\n"
 	@printf "  make wasm          — software-renderer build\n"
+	@printf "  make wasm-simd     — software-renderer build with SIMD kernels\n"
 	@printf "  make wasm-webgl    — WebGL2 build\n"
 	@printf "  make wasm-webgpu   — WebGPU build\n"
-	@printf "  make wasm-all      — all three variants\n\n"
+	@printf "  make wasm-all      — all variants\n\n"
 	@printf "$(BOLD)Build$(RESET)\n"
 	@printf "  make build         — run pnpm build\n\n"
 	@printf "$(BOLD)Setup$(RESET)\n"
@@ -105,6 +107,7 @@ setup:
 # $(2) = extra RUSTFLAGS (e.g. --cfg=web_sys_unstable_apis)
 # $(3) = output directory (e.g. $(WASM_OUT_BASE)/wasm)
 # $(4) = web src directory (e.g. $(WEB_SRC_CORE))
+# $(5) = extra wasm-opt flags (e.g. --enable-simd)
 define wasm_build
 	@mkdir -p $(3)
 	CC=$(WASM_CC) CXX=$(WASM_CXX) RUSTFLAGS="$(WASM_RUSTFLAGS) $(2) -C link-arg=--max-memory=$(WASM_MAX_MEMORY)" \
@@ -120,7 +123,7 @@ define wasm_build
 		--target web \
 		--typescript
 	@if command -v wasm-opt >/dev/null 2>&1; then \
-		wasm-opt $(3)/dotlottie_rs_bg.wasm -o $(3)/dotlottie_rs_bg.wasm -O3 $(WASM_OPT_FLAGS); \
+		wasm-opt $(3)/dotlottie_rs_bg.wasm -o $(3)/dotlottie_rs_bg.wasm -O3 $(WASM_OPT_FLAGS) $(5); \
 	fi
 	@# Replace import.meta.url fallback — bundlers (webpack/Next.js) try to resolve
 	@# the .wasm path at build time.  DotLottieWasmLoader always provides a URL.
@@ -140,6 +143,19 @@ wasm:
 	$(call wasm_build,,,$(WASM_OUT_BASE)/wasm,$(WEB_SRC_CORE))
 	@printf "$(BOLD)$(GREEN)✓ Done$(RESET) → $(WEB_SRC_CORE)\n\n"
 
+# Software-renderer build with ThorVG's SIMD kernels. Only the .wasm is kept: it is
+# loaded through the glue of the wasm build, so both must come from the same
+# dotlottie-rs commit and toolchain. The cmp fails the build when they do not.
+WASM_SIMD_STAGE := $(WASM_OUT_BASE)/wasm-simd/web
+
+wasm-simd:
+	$(call print_build_info,Software SIMD (core),$(WASM_FEATURES_SW)$(comma)tvg-simd,$(WEB_SRC_CORE))
+	$(call wasm_build,tvg-simd,,$(WASM_OUT_BASE)/wasm-simd,$(WASM_SIMD_STAGE),--enable-simd)
+	@cmp $(WASM_SIMD_STAGE)/dotlottie-player.js $(WEB_SRC_CORE)/dotlottie-player.js || \
+		{ printf "SIMD glue differs from $(WEB_SRC_CORE)/dotlottie-player.js: run make wasm first\n"; exit 1; }
+	cp $(WASM_SIMD_STAGE)/dotlottie-player.wasm $(WEB_SRC_CORE)/dotlottie-player.simd.wasm
+	@printf "$(BOLD)$(GREEN)✓ Done$(RESET) → $(WEB_SRC_CORE)/dotlottie-player.simd.wasm\n\n"
+
 # WebGL2 build
 wasm-webgl:
 	$(call print_build_info,WebGL2,$(WASM_FEATURES_WEBGL),$(WEB_SRC_WEBGL))
@@ -152,8 +168,8 @@ wasm-webgpu:
 	$(call wasm_build,tvg-wg$(comma)webgpu,--cfg=web_sys_unstable_apis,$(WASM_OUT_BASE)/wasm-webgpu,$(WEB_SRC_WEBGPU))
 	@printf "$(BOLD)$(GREEN)✓ Done$(RESET) → $(WEB_SRC_WEBGPU)\n\n"
 
-# Build all three variants
-wasm-all: wasm wasm-webgl wasm-webgpu
+# Build all variants. wasm-simd runs after wasm: it checks its glue against that build.
+wasm-all: wasm wasm-simd wasm-webgl wasm-webgpu
 
 build:
 	pnpm build
@@ -161,4 +177,4 @@ build:
 # Remove wasm artefacts
 clean:
 	@cargo clean --manifest-path $(WASM_MANIFEST) --target $(WASM_TARGET)
-	@rm -rf $(WASM_OUT_BASE)/wasm $(WASM_OUT_BASE)/wasm-webgl $(WASM_OUT_BASE)/wasm-webgpu
+	@rm -rf $(WASM_OUT_BASE)/wasm $(WASM_OUT_BASE)/wasm-simd $(WASM_OUT_BASE)/wasm-webgl $(WASM_OUT_BASE)/wasm-webgpu
