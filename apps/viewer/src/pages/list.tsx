@@ -1,10 +1,10 @@
 import { DotLottie } from '@lottiefiles/dotlottie-web';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import dotLottieWasmUrl from '../../../../packages/web/src/core/dotlottie-player.wasm?url';
 import { VirtualizedAnimationList } from '../components/virtualized/VirtualizedAnimationList';
+import { softwareWasmUrl } from '../utils/wasm-url';
 
-DotLottie.setWasmUrl(dotLottieWasmUrl);
+DotLottie.setWasmUrl(softwareWasmUrl);
 
 const BASE_ANIMATIONS = [
   'https://lottie.host/e641272e-039b-4612-96de-138acfbede6e/bc0sW78EeR.lottie',

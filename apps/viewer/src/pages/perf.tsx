@@ -4,14 +4,14 @@ import InitCanvasKit from 'canvaskit-wasm/bin/full/canvaskit';
 import { type JSX, useCallback, useEffect, useRef, useState } from 'react';
 import { isMobile } from 'react-device-detect';
 import { Link } from 'react-router-dom';
-import dotLottieWasmUrl from '../../../../packages/web/src/core/dotlottie-player.wasm?url';
 import webglWasmUrl from '../../../../packages/web/src/webgl/dotlottie-player.wasm?url';
 import webgpuWasmUrl from '../../../../packages/web/src/webgpu/dotlottie-player.wasm?url';
 import skottieWasmUrl from '../../node_modules/canvaskit-wasm/bin/full/canvaskit.wasm?url';
 import { LottieWeb } from '../components/lottie-web';
 import { Skottie as SkottiePlayer, setCanvasKit } from '../components/skottie';
+import { simdEnabled, softwareWasmUrl } from '../utils/wasm-url';
 
-setDotLottieWasmUrl(window.location.origin + dotLottieWasmUrl);
+setDotLottieWasmUrl(softwareWasmUrl);
 
 const animations = [
   '1643-exploding-star.json',
@@ -332,6 +332,19 @@ export const Perf = (): JSX.Element => {
                     }}
                   />
                   <span className="text-sm text-white">Use Frame Interpolation</span>
+                </div>
+              )}
+              {(player.id === 0 || player.id === 1) && (
+                <div className="flex items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={simdEnabled}
+                    onChange={(e) => {
+                      setQueryStringParameter('simd', e.target.checked.toString());
+                      window.location.reload();
+                    }}
+                  />
+                  <span className="text-sm text-white">Use SIMD</span>
                 </div>
               )}
             </div>

@@ -53,6 +53,10 @@ function dotLottieWasmLoader(): ReturnType<typeof createWasmLoader> {
     init,
     `https://cdn.jsdelivr.net/npm/${PACKAGE_NAME}@${PACKAGE_VERSION}/dist/dotlottie-player.wasm`,
     `https://unpkg.com/${PACKAGE_NAME}@${PACKAGE_VERSION}/dist/dotlottie-player.wasm`,
+    {
+      primaryUrl: `https://cdn.jsdelivr.net/npm/${PACKAGE_NAME}@${PACKAGE_VERSION}/dist/dotlottie-player.simd.wasm`,
+      backupUrl: `https://unpkg.com/${PACKAGE_NAME}@${PACKAGE_VERSION}/dist/dotlottie-player.simd.wasm`,
+    },
   );
 
   return dotLottieWasmLoaderSingleton;
@@ -2211,6 +2215,9 @@ export class DotLottie {
    *
    * Setting an explicit URL also disables the built-in jsdelivr/unpkg fallback: a failure
    * to load from your URL surfaces as an error instead of falling through to a CDN.
+   * It also disables the automatic choice of the SIMD build: the file at `url` is loaded
+   * as is, so point it at `dotlottie-player.simd.wasm` only when `isWasmSimdSupported()`
+   * returns true.
    * A load that is already in flight when this is called keeps the URLs it started with.
    * @param url - URL pointing to the dotlottie WASM file
    */
