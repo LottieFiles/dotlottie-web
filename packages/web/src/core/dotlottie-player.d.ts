@@ -1,9 +1,297 @@
 /* tslint:disable */
 /* eslint-disable */
-/**
- * Register a font globally (static, not tied to a player instance).
- */
-export function register_font(name: string, data: Uint8Array): boolean;
+
+export class DotLottiePlayerWasm {
+  free(): void;
+  [Symbol.dispose](): void;
+  animation_id(): string | undefined;
+  /**
+   * `[width, height]` of the animation in its native coordinate space.
+   */
+  animation_size(): Float32Array;
+  /**
+   * Returns the current global audio volume multiplier.
+   */
+  audio_volume(): number;
+  autoplay(): boolean;
+  background_a(): number;
+  background_b(): number;
+  background_g(): number;
+  background_r(): number;
+  clear_marker(): void;
+  clear_segment(): boolean;
+  clear_slot(id: string): boolean;
+  clear_slots(): boolean;
+  current_frame(): number;
+  current_loop_count(): number;
+  /**
+   * Name of the currently active marker, or `undefined` if none.
+   */
+  current_marker(): string | undefined;
+  duration(): number;
+  emit_on_loop(): void;
+  /**
+   * Zero-copy `Uint8Array` view into WASM linear memory.
+   *
+   * **Use the returned array immediately.**  Do not store the reference across
+   * any call that may reallocate the buffer (e.g. `resize` / `load_animation`
+   * with different dimensions).
+   */
+  get_pixel_buffer(): Uint8Array;
+  /**
+   * Get all slot IDs as a JS array.
+   */
+  get_slot_ids(): any;
+  /**
+   * Get the JSON value of a single slot by ID, or `undefined` if not found.
+   */
+  get_slot_str(id: string): string | undefined;
+  /**
+   * Get the type string of a slot, or `undefined` if not found.
+   */
+  get_slot_type(id: string): string | undefined;
+  /**
+   * Get all slots as a JSON object string.
+   */
+  get_slots_str(): string;
+  /**
+   * Returns the raw JSON definition of a state machine by ID, or `undefined`.
+   */
+  get_state_machine(id: string): string | undefined;
+  /**
+   * Returns the current affine transform as a flat `Float32Array`.
+   */
+  get_transform(): Float32Array;
+  height(): number;
+  is_complete(): boolean;
+  layout_align_x(): number;
+  layout_align_y(): number;
+  layout_fit(): string;
+  /**
+   * Load a Lottie JSON animation.
+   *
+   * `setup_target` must have been called first.
+   */
+  load_animation(data: string): boolean;
+  /**
+   * Load an animation from an already-loaded .lottie archive by its ID.
+   *
+   * `setup_target` must have been called first.
+   */
+  load_animation_from_id(id: string): boolean;
+  /**
+   * Load a .lottie archive from raw bytes.
+   *
+   * `setup_target` must have been called first.
+   */
+  load_dotlottie_data(data: Uint8Array | number[]): boolean;
+  load_font(name: string, data: Uint8Array | number[]): boolean;
+  loop_animation(): boolean;
+  loop_count(): number;
+  /**
+   * Returns the animation manifest as a JSON string, or empty string if unavailable.
+   */
+  manifest_string(): string;
+  /**
+   * Returns an array of marker name strings.
+   */
+  marker_names(): any;
+  /**
+   * Returns an array of `{ name, start, end }` objects.
+   */
+  markers(): any;
+  mode(): Mode;
+  constructor();
+  pause(): boolean;
+  play(): boolean;
+  /**
+   * Poll the next player event.  Returns `null` if the queue is empty,
+   * otherwise a plain JS object with a `type` string field and optional
+   * payload fields (`frameNo`, `loopCount`).
+   */
+  poll_event(): any;
+  /**
+   * Render the current frame without advancing time.
+   */
+  render(): boolean;
+  reset_current_loop_count(): void;
+  /**
+   * Reset a slot to its default value from the animation.
+   */
+  reset_slot(id: string): boolean;
+  /**
+   * Reset all slots to their default values from the animation.
+   */
+  reset_slots(): boolean;
+  reset_theme(): boolean;
+  segment_end(): number;
+  segment_start(): number;
+  /**
+   * Set a resolver for assets outside the dotLottie container (remote URLs,
+   * external paths). Called synchronously with the asset `src` when ThorVG
+   * first needs it; return a `Uint8Array` with the bytes, or `null`/`undefined`
+   * to skip. Takes effect on the next load. Pass `null` to clear the resolver.
+   */
+  set_asset_resolver(resolver?: Function | null): void;
+  /**
+   * Set the global audio volume multiplier (clamped to [0.0, 1.0]).
+   */
+  set_audio_volume(volume: number): void;
+  set_autoplay(v: boolean): void;
+  /**
+   * Set background colour. Pass `(0, 0, 0, 0)` to clear.
+   */
+  set_background(r: number, g: number, b: number, a: number): boolean;
+  /**
+   * Set a bezier path slot. Arrays are flat `[x0, y0, x1, y1, ...]`;
+   * tangents are relative to their vertex and default to zero when omitted.
+   */
+  set_bezier_path_slot(
+    id: string,
+    vertices: Float32Array | number[],
+    closed: boolean,
+    in_tangents?: Float32Array | number[] | null,
+    out_tangents?: Float32Array | number[] | null,
+  ): boolean;
+  /**
+   * Set a color slot (`r`, `g`, `b` in [0, 1]).
+   */
+  set_color_slot(id: string, r: number, g: number, b: number): boolean;
+  set_frame(no: number): boolean;
+  /**
+   * Set an image slot from a source string (a `data:` URI, an `http(s)://`
+   * URL, or a file in the package `i/` folder referenced by name).
+   */
+  set_image_slot(id: string, src: string): boolean;
+  /**
+   * Set the layout.
+   *
+   * `fit` is one of `"contain"`, `"fill"`, `"cover"`, `"fit-width"`,
+   * `"fit-height"`, `"none"`.  `align_x` / `align_y` are in [0, 1].
+   */
+  set_layout(fit: string, align_x: number, align_y: number): boolean;
+  set_loop(v: boolean): void;
+  set_loop_count(n: number): void;
+  set_marker(name: string): void;
+  set_mode(mode: Mode): void;
+  set_position_slot(id: string, x: number, y: number): boolean;
+  set_quality(quality: number): boolean;
+  set_scalar_slot(id: string, value: number): boolean;
+  set_segment(start: number, end: number): boolean;
+  /**
+   * Set a single slot by ID from a JSON value string.
+   */
+  set_slot_str(id: string, json: string): boolean;
+  /**
+   * Set multiple slots at once from a JSON string.
+   */
+  set_slots_str(json: string): boolean;
+  set_speed(speed: number): void;
+  set_text_slot(id: string, text: string): boolean;
+  set_theme(id: string): boolean;
+  set_theme_data(data: string): boolean;
+  set_transform(data: Float32Array | number[]): boolean;
+  set_use_frame_interpolation(v: boolean): void;
+  set_vector_slot(id: string, x: number, y: number): boolean;
+  set_viewport(x: number, y: number, w: number, h: number): boolean;
+  /**
+   * Set up (or resize) the software rendering target.
+   */
+  setup_sw_target(width: number, height: number): boolean;
+  /**
+   * Get the name of the current state.
+   */
+  sm_current_state(): string;
+  /**
+   * Fire a named event into the state machine.
+   */
+  sm_fire(event: string): boolean;
+  /**
+   * Returns the framework setup listeners as a JS array of strings.
+   */
+  sm_framework_setup(): any;
+  sm_get_boolean_input(key: string): boolean | undefined;
+  /**
+   * Returns all state machine inputs as a JS array of strings.
+   */
+  sm_get_inputs(): any;
+  sm_get_numeric_input(key: string): number | undefined;
+  sm_get_string_input(key: string): string | undefined;
+  /**
+   * Override the current state.
+   */
+  sm_override_current_state(state: string, immediate: boolean): boolean;
+  /**
+   * Poll the next state machine event.  Returns `null` if the queue is empty,
+   * otherwise a JS object with a `type` field and optional payload.
+   */
+  sm_poll_event(): any;
+  /**
+   * Poll the next state machine internal event.  Returns `null` if the
+   * queue is empty, otherwise a JS object `{ type: "Message", message }`.
+   */
+  sm_poll_internal_event(): any;
+  sm_post_click(x: number, y: number): void;
+  sm_post_pointer_down(x: number, y: number): void;
+  sm_post_pointer_enter(x: number, y: number): void;
+  sm_post_pointer_exit(x: number, y: number): void;
+  sm_post_pointer_move(x: number, y: number): void;
+  sm_post_pointer_up(x: number, y: number): void;
+  sm_reset_input(key: string): void;
+  sm_set_boolean_input(key: string, value: boolean): boolean;
+  sm_set_numeric_input(key: string, value: number): boolean;
+  sm_set_seed(seed: bigint): boolean;
+  sm_set_string_input(key: string, value: string): boolean;
+  /**
+   * Start the state machine with an open-URL policy.
+   */
+  sm_start(require_user_interaction: boolean, whitelist: any[]): boolean;
+  /**
+   * Get the current status of the state machine as a string.
+   */
+  sm_status(): string;
+  /**
+   * Stop the state machine.
+   */
+  sm_stop(): boolean;
+  /**
+   * Advance the state machine by `dt` milliseconds and render if the frame changed.
+   * Returns `true` when a new frame was rendered, `false` otherwise.
+   */
+  sm_tick(dt: number): boolean;
+  speed(): number;
+  /**
+   * Returns the ID of the currently active state machine, or `undefined`.
+   */
+  state_machine_id(): string | undefined;
+  /**
+   * Load a state machine from a JSON definition string.  Returns `true` on
+   * success.  The engine is kept alive inside the player and interacted
+   * with via the `sm_*` methods.
+   */
+  state_machine_load(definition: string): boolean;
+  /**
+   * Load a state machine from a .lottie archive by state-machine ID.
+   */
+  state_machine_load_from_id(id: string): boolean;
+  /**
+   * Unload the active state machine.
+   */
+  state_machine_unload(): void;
+  status(): Status;
+  stop(): boolean;
+  theme_id(): string | undefined;
+  /**
+   * Advance the animation by `dt` milliseconds and render if the frame changed.
+   * Call once per `requestAnimationFrame`, passing the frame delta in milliseconds.
+   */
+  tick(dt: number): boolean;
+  total_frames(): number;
+  static unload_font(name: string): boolean;
+  use_frame_interpolation(): boolean;
+  width(): number;
+}
+
 /**
  * Playback direction / bounce mode.
  */
@@ -13,6 +301,7 @@ export enum Mode {
   Bounce = 2,
   ReverseBounce = 3,
 }
+
 /**
  * Current status of the animation player.
  */
@@ -23,319 +312,19 @@ export enum Status {
   Stopped = 3,
   Tweening = 4,
 }
-export class DotLottiePlayerWasm {
-  free(): void;
-  clear_slot(id: string): boolean;
-  layout_fit(): string;
-  loop_count(): number;
-  /**
-   * Poll the next player event.  Returns `null` if the queue is empty,
-   * otherwise a plain JS object with a `type` string field and optional
-   * payload fields (`frameNo`, `loopCount`).
-   */
-  poll_event(): any;
-  /**
-   * Reset a slot to its default value from the animation.
-   */
-  reset_slot(id: string): boolean;
-  /**
-   * Set the layout.
-   *
-   * `fit` is one of `"contain"`, `"fill"`, `"cover"`, `"fit-width"`,
-   * `"fit-height"`, `"none"`.  `align_x` / `align_y` are in [0, 1].
-   */
-  set_layout(fit: string, align_x: number, align_y: number): boolean;
-  set_marker(name: string): void;
-  clear_slots(): boolean;
-  is_complete(): boolean;
-  /**
-   * Reset all slots to their default values from the animation.
-   */
-  reset_slots(): boolean;
-  reset_theme(): boolean;
-  segment_end(): number;
-  set_quality(quality: number): boolean;
-  set_segment(start: number, end: number): boolean;
-  sm_set_seed(seed: bigint): boolean;
-  static unload_font(name: string): boolean;
-  animation_id(): string | undefined;
-  /**
-   * Returns the current global audio volume multiplier.
-   */
-  audio_volume(): number;
-  background_a(): number;
-  background_b(): number;
-  background_g(): number;
-  background_r(): number;
-  clear_marker(): void;
-  emit_on_loop(): void;
-  /**
-   * Get all slot IDs as a JS array.
-   */
-  get_slot_ids(): any;
-  /**
-   * Get the JSON value of a single slot by ID, or `undefined` if not found.
-   */
-  get_slot_str(id: string): string | undefined;
-  /**
-   * Returns an array of marker name strings.
-   */
-  marker_names(): any;
-  set_autoplay(v: boolean): void;
-  /**
-   * Set a single slot by ID from a JSON value string.
-   */
-  set_slot_str(id: string, json: string): boolean;
-  set_viewport(x: number, y: number, w: number, h: number): boolean;
-  total_frames(): number;
-  clear_segment(): boolean;
-  current_frame(): number;
-  /**
-   * Get the type string of a slot, or `undefined` if not found.
-   */
-  get_slot_type(id: string): string | undefined;
-  /**
-   * Get all slots as a JSON object string.
-   */
-  get_slots_str(): string;
-  /**
-   * Returns the current affine transform as a flat `Float32Array`.
-   */
-  get_transform(): Float32Array;
-  segment_start(): number;
-  /**
-   * Set multiple slots at once from a JSON string.
-   */
-  set_slots_str(json: string): boolean;
-  set_text_slot(id: string, text: string): boolean;
-  set_transform(data: Float32Array): boolean;
-  /**
-   * Returns all state machine inputs as a JS array of strings.
-   */
-  sm_get_inputs(): any;
-  /**
-   * Poll the next state machine event.  Returns `null` if the queue is empty,
-   * otherwise a JS object with a `type` field and optional payload.
-   */
-  sm_poll_event(): any;
-  sm_post_click(x: number, y: number): void;
-  /**
-   * `[width, height]` of the animation in its native coordinate space.
-   */
-  animation_size(): Float32Array;
-  /**
-   * Name of the currently active marker, or `undefined` if none.
-   */
-  current_marker(): string | undefined;
-  layout_align_x(): number;
-  layout_align_y(): number;
-  /**
-   * Load a Lottie JSON animation.
-   *
-   * `setup_target` must have been called first.
-   */
-  load_animation(data: string): boolean;
-  loop_animation(): boolean;
-  /**
-   * Set background colour. Pass `(0, 0, 0, 0)` to clear.
-   */
-  set_background(r: number, g: number, b: number, a: number): boolean;
-  /**
-   * Set a color slot (`r`, `g`, `b` in [0, 1]).
-   */
-  set_color_slot(id: string, r: number, g: number, b: number): boolean;
-  /**
-   * Set an image slot from a source string (a `data:` URI, an `http(s)://`
-   * URL, or a file in the package `i/` folder referenced by name).
-   */
-  set_image_slot(id: string, src: string): boolean;
-  set_loop_count(n: number): void;
-  set_theme_data(data: string): boolean;
-  sm_reset_input(key: string): void;
-  /**
-   * Returns the animation manifest as a JSON string, or empty string if unavailable.
-   */
-  manifest_string(): string;
-  set_scalar_slot(id: string, value: number): boolean;
-  set_vector_slot(id: string, x: number, y: number): boolean;
-  /**
-   * Set up (or resize) the software rendering target.
-   */
-  setup_sw_target(width: number, height: number): boolean;
-  /**
-   * Zero-copy `Uint8Array` view into WASM linear memory.
-   *
-   * **Use the returned array immediately.**  Do not store the reference across
-   * any call that may reallocate the buffer (e.g. `resize` / `load_animation`
-   * with different dimensions).
-   */
-  get_pixel_buffer(): Uint8Array;
-  /**
-   * Set the global audio volume multiplier (clamped to [0.0, 1.0]).
-   */
-  set_audio_volume(volume: number): void;
-  /**
-   * Get the name of the current state.
-   */
-  sm_current_state(): string;
-  /**
-   * Returns the ID of the currently active state machine, or `undefined`.
-   */
-  state_machine_id(): string | undefined;
-  /**
-   * Returns the raw JSON definition of a state machine by ID, or `undefined`.
-   */
-  get_state_machine(id: string): string | undefined;
-  set_position_slot(id: string, x: number, y: number): boolean;
-  current_loop_count(): number;
-  /**
-   * Set a resolver for assets outside the dotLottie container (remote URLs,
-   * external paths). Called synchronously with the asset `src` when ThorVG
-   * first needs it; return a `Uint8Array` with the bytes, or `null`/`undefined`
-   * to skip. Takes effect on the next load. Pass `null` to clear the resolver.
-   */
-  set_asset_resolver(resolver?: Function | null): void;
-  /**
-   * Returns the framework setup listeners as a JS array of strings.
-   */
-  sm_framework_setup(): any;
-  sm_post_pointer_up(x: number, y: number): void;
-  /**
-   * Load a state machine from a JSON definition string.  Returns `true` on
-   * success.  The engine is kept alive inside the player and interacted
-   * with via the `sm_*` methods.
-   */
-  state_machine_load(definition: string): boolean;
-  /**
-   * Load a .lottie archive from raw bytes.
-   *
-   * `setup_target` must have been called first.
-   */
-  load_dotlottie_data(data: Uint8Array): boolean;
-  sm_get_string_input(key: string): string | undefined;
-  sm_set_string_input(key: string, value: string): boolean;
-  /**
-   * Set a bezier path slot. Arrays are flat `[x0, y0, x1, y1, ...]`;
-   * tangents are relative to their vertex and default to zero when omitted.
-   */
-  set_bezier_path_slot(
-    id: string,
-    vertices: Float32Array,
-    closed: boolean,
-    in_tangents?: Float32Array | null,
-    out_tangents?: Float32Array | null,
-  ): boolean;
-  sm_get_boolean_input(key: string): boolean | undefined;
-  sm_get_numeric_input(key: string): number | undefined;
-  sm_post_pointer_down(x: number, y: number): void;
-  sm_post_pointer_exit(x: number, y: number): void;
-  sm_post_pointer_move(x: number, y: number): void;
-  sm_set_boolean_input(key: string, value: boolean): boolean;
-  sm_set_numeric_input(key: string, value: number): boolean;
-  /**
-   * Unload the active state machine.
-   */
-  state_machine_unload(): void;
-  sm_post_pointer_enter(x: number, y: number): void;
-  /**
-   * Load an animation from an already-loaded .lottie archive by its ID.
-   *
-   * `setup_target` must have been called first.
-   */
-  load_animation_from_id(id: string): boolean;
-  /**
-   * Poll the next state machine internal event.  Returns `null` if the
-   * queue is empty, otherwise a JS object `{ type: "Message", message }`.
-   */
-  sm_poll_internal_event(): any;
-  use_frame_interpolation(): boolean;
-  reset_current_loop_count(): void;
-  /**
-   * Override the current state.
-   */
-  sm_override_current_state(state: string, immediate: boolean): boolean;
-  /**
-   * Load a state machine from a .lottie archive by state-machine ID.
-   */
-  state_machine_load_from_id(id: string): boolean;
-  set_use_frame_interpolation(v: boolean): void;
-  constructor();
-  mode(): Mode;
-  play(): boolean;
-  stop(): boolean;
-  /**
-   * Advance the animation by `dt` milliseconds and render if the frame changed.
-   * Call once per `requestAnimationFrame`, passing the frame delta in milliseconds.
-   */
-  tick(dt: number): boolean;
-  pause(): boolean;
-  speed(): number;
-  width(): number;
-  height(): number;
-  /**
-   * Render the current frame without advancing time.
-   */
-  render(): boolean;
-  status(): Status;
-  /**
-   * Returns an array of `{ name, start, end }` objects.
-   */
-  markers(): any;
-  /**
-   * Fire a named event into the state machine.
-   */
-  sm_fire(event: string): boolean;
-  /**
-   * Stop the state machine.
-   */
-  sm_stop(): boolean;
-  /**
-   * Advance the state machine by `dt` milliseconds and render if the frame changed.
-   * Returns `true` when a new frame was rendered, `false` otherwise.
-   */
-  sm_tick(dt: number): boolean;
-  autoplay(): boolean;
-  duration(): number;
-  set_loop(v: boolean): void;
-  set_mode(mode: Mode): void;
-  /**
-   * Start the state machine with an open-URL policy.
-   */
-  sm_start(require_user_interaction: boolean, whitelist: any[]): boolean;
-  theme_id(): string | undefined;
-  load_font(name: string, data: Uint8Array): boolean;
-  set_frame(no: number): boolean;
-  set_speed(speed: number): void;
-  set_theme(id: string): boolean;
-  /**
-   * Get the current status of the state machine as a string.
-   */
-  sm_status(): string;
-}
+
+/**
+ * Register a font globally (static, not tied to a player instance).
+ */
+export function register_font(name: string, data: Uint8Array | number[]): boolean;
 
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
   readonly memory: WebAssembly.Memory;
-  readonly _ZNSt3__212__next_primeEm: (a: number) => number;
-  readonly _ZNSt3__25mutex4lockEv: (a: number) => void;
-  readonly _ZNSt3__25mutexD1Ev: (a: number) => number;
-  readonly _ZdaPvm: (a: number, b: number) => void;
-  readonly free: (a: number) => void;
-  readonly __assert_fail: (a: number, b: number, c: number, d: number) => void;
-  readonly __cxa_atexit: (a: number, b: number, c: number) => number;
-  readonly __cxa_pure_virtual: () => void;
   readonly __wbg_dotlottieplayerwasm_free: (a: number, b: number) => void;
-  readonly abort: () => void;
-  readonly acosh: (a: number) => number;
-  readonly acoshf: (a: number) => number;
-  readonly asinh: (a: number) => number;
-  readonly asinhf: (a: number) => number;
-  readonly atanh: (a: number) => number;
-  readonly atanhf: (a: number) => number;
-  readonly bsearch: (a: number, b: number, c: number, d: number, e: number) => number;
-  readonly dotlottieplayerwasm_animation_id: (a: number, b: number) => void;
-  readonly dotlottieplayerwasm_animation_size: (a: number) => number;
+  readonly dotlottieplayerwasm_animation_id: (a: number) => [number, number];
+  readonly dotlottieplayerwasm_animation_size: (a: number) => any;
   readonly dotlottieplayerwasm_audio_volume: (a: number) => number;
   readonly dotlottieplayerwasm_autoplay: (a: number) => number;
   readonly dotlottieplayerwasm_background_a: (a: number) => number;
@@ -348,35 +337,35 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_clear_slots: (a: number) => number;
   readonly dotlottieplayerwasm_current_frame: (a: number) => number;
   readonly dotlottieplayerwasm_current_loop_count: (a: number) => number;
-  readonly dotlottieplayerwasm_current_marker: (a: number, b: number) => void;
+  readonly dotlottieplayerwasm_current_marker: (a: number) => [number, number];
   readonly dotlottieplayerwasm_duration: (a: number) => number;
   readonly dotlottieplayerwasm_emit_on_loop: (a: number) => void;
-  readonly dotlottieplayerwasm_get_pixel_buffer: (a: number) => number;
-  readonly dotlottieplayerwasm_get_slot_ids: (a: number) => number;
-  readonly dotlottieplayerwasm_get_slot_str: (a: number, b: number, c: number, d: number) => void;
-  readonly dotlottieplayerwasm_get_slot_type: (a: number, b: number, c: number, d: number) => void;
-  readonly dotlottieplayerwasm_get_slots_str: (a: number, b: number) => void;
-  readonly dotlottieplayerwasm_get_state_machine: (a: number, b: number, c: number, d: number) => void;
-  readonly dotlottieplayerwasm_get_transform: (a: number) => number;
+  readonly dotlottieplayerwasm_get_pixel_buffer: (a: number) => any;
+  readonly dotlottieplayerwasm_get_slot_ids: (a: number) => any;
+  readonly dotlottieplayerwasm_get_slot_str: (a: number, b: number, c: number) => [number, number];
+  readonly dotlottieplayerwasm_get_slot_type: (a: number, b: number, c: number) => [number, number];
+  readonly dotlottieplayerwasm_get_slots_str: (a: number) => [number, number];
+  readonly dotlottieplayerwasm_get_state_machine: (a: number, b: number, c: number) => [number, number];
+  readonly dotlottieplayerwasm_get_transform: (a: number) => any;
   readonly dotlottieplayerwasm_height: (a: number) => number;
   readonly dotlottieplayerwasm_is_complete: (a: number) => number;
   readonly dotlottieplayerwasm_layout_align_x: (a: number) => number;
   readonly dotlottieplayerwasm_layout_align_y: (a: number) => number;
-  readonly dotlottieplayerwasm_layout_fit: (a: number, b: number) => void;
+  readonly dotlottieplayerwasm_layout_fit: (a: number) => [number, number];
   readonly dotlottieplayerwasm_load_animation: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_load_animation_from_id: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_load_dotlottie_data: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_load_font: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly dotlottieplayerwasm_loop_animation: (a: number) => number;
   readonly dotlottieplayerwasm_loop_count: (a: number) => number;
-  readonly dotlottieplayerwasm_manifest_string: (a: number, b: number) => void;
-  readonly dotlottieplayerwasm_marker_names: (a: number) => number;
-  readonly dotlottieplayerwasm_markers: (a: number) => number;
+  readonly dotlottieplayerwasm_manifest_string: (a: number) => [number, number];
+  readonly dotlottieplayerwasm_marker_names: (a: number) => any;
+  readonly dotlottieplayerwasm_markers: (a: number) => any;
   readonly dotlottieplayerwasm_mode: (a: number) => number;
   readonly dotlottieplayerwasm_new: () => number;
   readonly dotlottieplayerwasm_pause: (a: number) => number;
   readonly dotlottieplayerwasm_play: (a: number) => number;
-  readonly dotlottieplayerwasm_poll_event: (a: number) => number;
+  readonly dotlottieplayerwasm_poll_event: (a: number) => any;
   readonly dotlottieplayerwasm_render: (a: number) => number;
   readonly dotlottieplayerwasm_reset_current_loop_count: (a: number) => void;
   readonly dotlottieplayerwasm_reset_slot: (a: number, b: number, c: number) => number;
@@ -430,16 +419,16 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_set_vector_slot: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly dotlottieplayerwasm_set_viewport: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly dotlottieplayerwasm_setup_sw_target: (a: number, b: number, c: number) => number;
-  readonly dotlottieplayerwasm_sm_current_state: (a: number, b: number) => void;
+  readonly dotlottieplayerwasm_sm_current_state: (a: number) => [number, number];
   readonly dotlottieplayerwasm_sm_fire: (a: number, b: number, c: number) => number;
-  readonly dotlottieplayerwasm_sm_framework_setup: (a: number) => number;
+  readonly dotlottieplayerwasm_sm_framework_setup: (a: number) => any;
   readonly dotlottieplayerwasm_sm_get_boolean_input: (a: number, b: number, c: number) => number;
-  readonly dotlottieplayerwasm_sm_get_inputs: (a: number) => number;
+  readonly dotlottieplayerwasm_sm_get_inputs: (a: number) => any;
   readonly dotlottieplayerwasm_sm_get_numeric_input: (a: number, b: number, c: number) => number;
-  readonly dotlottieplayerwasm_sm_get_string_input: (a: number, b: number, c: number, d: number) => void;
+  readonly dotlottieplayerwasm_sm_get_string_input: (a: number, b: number, c: number) => [number, number];
   readonly dotlottieplayerwasm_sm_override_current_state: (a: number, b: number, c: number, d: number) => number;
-  readonly dotlottieplayerwasm_sm_poll_event: (a: number) => number;
-  readonly dotlottieplayerwasm_sm_poll_internal_event: (a: number) => number;
+  readonly dotlottieplayerwasm_sm_poll_event: (a: number) => any;
+  readonly dotlottieplayerwasm_sm_poll_internal_event: (a: number) => any;
   readonly dotlottieplayerwasm_sm_post_click: (a: number, b: number, c: number) => void;
   readonly dotlottieplayerwasm_sm_post_pointer_down: (a: number, b: number, c: number) => void;
   readonly dotlottieplayerwasm_sm_post_pointer_enter: (a: number, b: number, c: number) => void;
@@ -452,61 +441,81 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_sm_set_seed: (a: number, b: bigint) => number;
   readonly dotlottieplayerwasm_sm_set_string_input: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly dotlottieplayerwasm_sm_start: (a: number, b: number, c: number, d: number) => number;
-  readonly dotlottieplayerwasm_sm_status: (a: number, b: number) => void;
+  readonly dotlottieplayerwasm_sm_status: (a: number) => [number, number];
   readonly dotlottieplayerwasm_sm_stop: (a: number) => number;
   readonly dotlottieplayerwasm_sm_tick: (a: number, b: number) => number;
   readonly dotlottieplayerwasm_speed: (a: number) => number;
-  readonly dotlottieplayerwasm_state_machine_id: (a: number, b: number) => void;
+  readonly dotlottieplayerwasm_state_machine_id: (a: number) => [number, number];
   readonly dotlottieplayerwasm_state_machine_load: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_state_machine_load_from_id: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_state_machine_unload: (a: number) => void;
   readonly dotlottieplayerwasm_status: (a: number) => number;
   readonly dotlottieplayerwasm_stop: (a: number) => number;
-  readonly dotlottieplayerwasm_theme_id: (a: number, b: number) => void;
+  readonly dotlottieplayerwasm_theme_id: (a: number) => [number, number];
   readonly dotlottieplayerwasm_tick: (a: number, b: number) => number;
   readonly dotlottieplayerwasm_total_frames: (a: number) => number;
   readonly dotlottieplayerwasm_unload_font: (a: number, b: number) => number;
   readonly dotlottieplayerwasm_use_frame_interpolation: (a: number) => number;
   readonly dotlottieplayerwasm_width: (a: number) => number;
+  readonly register_font: (a: number, b: number, c: number, d: number) => number;
+  readonly _ZNSt3__212__next_primeEm: (a: number) => number;
+  readonly _ZNSt3__25mutex4lockEv: (a: number) => void;
+  readonly _ZNSt3__25mutexD1Ev: (a: number) => number;
+  readonly _ZdaPvm: (a: number, b: number) => void;
+  readonly free: (a: number) => void;
+  readonly __assert_fail: (a: number, b: number, c: number, d: number) => void;
+  readonly __cxa_atexit: (a: number, b: number, c: number) => number;
+  readonly __cxa_pure_virtual: () => void;
+  readonly abort: () => void;
+  readonly acosh: (a: number) => number;
+  readonly acoshf: (a: number) => number;
+  readonly asinh: (a: number) => number;
+  readonly asinhf: (a: number) => number;
+  readonly atanh: (a: number) => number;
+  readonly atanhf: (a: number) => number;
+  readonly bsearch: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly longjmp: (a: number, b: number) => void;
   readonly modff: (a: number, b: number) => number;
   readonly nextafter: (a: number, b: number) => number;
   readonly rand: () => number;
-  readonly register_font: (a: number, b: number, c: number, d: number) => number;
   readonly remainderf: (a: number, b: number) => number;
   readonly setjmp: (a: number) => number;
   readonly strdup: (a: number) => number;
-  readonly tolower: (a: number) => number;
-  readonly atoi: (a: number) => number;
-  readonly calloc: (a: number, b: number) => number;
-  readonly isdigit: (a: number) => number;
-  readonly isspace: (a: number) => number;
   readonly malloc: (a: number) => number;
-  readonly qsort: (a: number, b: number, c: number, d: number) => void;
-  readonly realloc: (a: number, b: number) => number;
-  readonly strcat: (a: number, b: number) => number;
-  readonly strchr: (a: number, b: number) => number;
-  readonly strcmp: (a: number, b: number) => number;
-  readonly strcpy: (a: number, b: number) => number;
-  readonly strncasecmp: (a: number, b: number, c: number) => number;
-  readonly strncmp: (a: number, b: number, c: number) => number;
-  readonly strstr: (a: number, b: number) => number;
-  readonly strtol: (a: number, b: number, c: number) => number;
-  readonly strtoul: (a: number, b: number, c: number) => number;
-  readonly tinyrlibc_itoa: (a: bigint, b: number, c: number, d: number) => number;
-  readonly tinyrlibc_utoa: (a: bigint, b: number, c: number, d: number) => number;
-  readonly tinyrlibc_rand_r: (a: number) => number;
+  readonly tolower: (a: number) => number;
   readonly _ZNSt3__25mutex6unlockEv: (a: number) => void;
   readonly _ZdlPvm: (a: number, b: number) => void;
   readonly __cxa_thread_atexit: (a: number, b: number, c: number) => number;
-  readonly __wbindgen_export_0: (a: number) => void;
-  readonly __wbindgen_export_1: (a: number, b: number) => number;
-  readonly __wbindgen_export_2: (a: number, b: number, c: number, d: number) => number;
-  readonly __wbindgen_export_3: (a: number, b: number, c: number) => void;
-  readonly __wbindgen_add_to_stack_pointer: (a: number) => number;
+  readonly strtoul: (a: number, b: number, c: number) => number;
+  readonly realloc: (a: number, b: number) => number;
+  readonly strcmp: (a: number, b: number) => number;
+  readonly isspace: (a: number) => number;
+  readonly strchr: (a: number, b: number) => number;
+  readonly strcpy: (a: number, b: number) => number;
+  readonly strcat: (a: number, b: number) => number;
+  readonly calloc: (a: number, b: number) => number;
+  readonly strncmp: (a: number, b: number, c: number) => number;
+  readonly strncasecmp: (a: number, b: number, c: number) => number;
+  readonly strstr: (a: number, b: number) => number;
+  readonly atoi: (a: number) => number;
+  readonly qsort: (a: number, b: number, c: number, d: number) => void;
+  readonly isdigit: (a: number) => number;
+  readonly strtol: (a: number, b: number, c: number) => number;
+  readonly tinyrlibc_itoa: (a: bigint, b: number, c: number, d: number) => number;
+  readonly tinyrlibc_rand_r: (a: number) => number;
+  readonly tinyrlibc_utoa: (a: bigint, b: number, c: number, d: number) => number;
+  readonly __wbindgen_malloc_command_export: (a: number, b: number) => number;
+  readonly __wbindgen_realloc_command_export: (a: number, b: number, c: number, d: number) => number;
+  readonly __wbindgen_free_command_export: (a: number, b: number, c: number) => void;
+  readonly __wbindgen_exn_store_command_export: (a: number) => void;
+  readonly __externref_table_alloc_command_export: () => number;
+  readonly __wbindgen_externrefs: WebAssembly.Table;
+  readonly __externref_drop_slice_command_export: (a: number, b: number) => void;
+  readonly __wbindgen_start: () => void;
 }
 
 export type SyncInitInput = BufferSource | WebAssembly.Module;
+
 /**
  * Instantiates the given `module`, which can either be bytes or
  * a precompiled `WebAssembly.Module`.
