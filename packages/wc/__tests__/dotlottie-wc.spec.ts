@@ -593,6 +593,24 @@ describe.each([
     expect(load).not.toHaveBeenCalled();
   });
 
+  test.each([
+    { order: ['data', 'src'] },
+    { order: ['src', 'data'] },
+  ])('keeps data over src for attributes declared as $order', async ({ order }) => {
+    const data = await fetch(lottieSrc).then((res) => res.text());
+    const element = document.createElement(elementName) as DotLottieWC | DotLottieWorkerWC;
+
+    for (const name of order) {
+      element.setAttribute(name, name === 'data' ? data : src);
+    }
+
+    document.body.appendChild(element);
+
+    expect(element.data).toBe(data);
+
+    element.remove();
+  });
+
   test('loads a new src set after data', async () => {
     const { element } = render(elementName, {});
 
