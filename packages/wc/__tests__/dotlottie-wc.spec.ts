@@ -593,6 +593,26 @@ describe.each([
     expect(load).not.toHaveBeenCalled();
   });
 
+  test('loads a new src set after data', async () => {
+    const { element } = render(elementName, {});
+
+    await vi.waitFor(() => {
+      expect(element.dotLottie?.isReady).toBe(true);
+    });
+
+    // eslint-disable-next-line @typescript-eslint/promise-function-async
+    element.data = await fetch(lottieSrc).then((res) => res.json());
+
+    const load = vi.spyOn(element.dotLottie as DotLottie | DotLottieWorker, 'load');
+
+    element.src = src;
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load.mock.calls[0]?.[0].data).toBeUndefined();
+    expect(load.mock.calls[0]?.[0].src).toBe(src);
+    expect(element.data).toBeUndefined();
+  });
+
   test.each([
     { via: 'property', setSrc: (el: HTMLElement & { src?: string }, value: string) => (el.src = value) },
     { via: 'attribute', setSrc: (el: HTMLElement, value: string) => el.setAttribute('src', value) },
