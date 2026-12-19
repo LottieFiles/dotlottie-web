@@ -898,6 +898,53 @@ describe.each([
     expect(setThemeData).toHaveBeenCalledWith(themeData);
   });
 
+  test('clears the theme when themeId is removed before the initial load finishes', async () => {
+    const themedSrc = new URL('../../../fixtures/multi_themes.lottie', import.meta.url).href;
+    const themeData = JSON.stringify({ rules: [{ id: 'c0', type: 'Color', value: [1, 0, 1] }] });
+    const dotLottieRefCallback = vi.fn();
+    const { rerender } = await render(
+      <Component src={themedSrc} themeId="dark" themeData={themeData} dotLottieRefCallback={dotLottieRefCallback} />,
+    );
+    const instance = dotLottieRefCallback.mock.calls[0]?.[0];
+    const setThemeData = vi.spyOn(instance, 'setThemeData');
+
+    rerender(<Component src={themedSrc} themeData={themeData} dotLottieRefCallback={dotLottieRefCallback} />);
+
+    await vi.waitFor(() => {
+      expect(instance?.isLoaded).toBe(true);
+      expect(instance?.activeThemeId).toBeFalsy();
+    });
+    expect(setThemeData).toHaveBeenCalledWith(themeData);
+  });
+
+  test('skips clearing the outgoing animation theme when src changes and themeId is removed together', async () => {
+    const themedSrc = new URL('../../../fixtures/multi_themes.lottie', import.meta.url).href;
+    const dotLottieRefCallback = vi.fn();
+    const { rerender } = await render(
+      <Component src={themedSrc} themeId="dark" dotLottieRefCallback={dotLottieRefCallback} />,
+    );
+    const instance = dotLottieRefCallback.mock.calls[0]?.[0];
+
+    await vi.waitFor(() => {
+      expect(instance?.isLoaded).toBe(true);
+      expect(instance?.activeThemeId).toBe('dark');
+    });
+
+    const setTheme = vi.spyOn(instance, 'setTheme');
+    const onLoad = vi.fn();
+
+    instance.addEventListener('load', onLoad);
+    rerender(<Component src={`${themedSrc}?reload=1`} dotLottieRefCallback={dotLottieRefCallback} />);
+
+    expect(setTheme).not.toHaveBeenCalled();
+
+    await vi.waitFor(() => {
+      expect(onLoad).toHaveBeenCalledTimes(1);
+      expect(instance.activeThemeId).toBeFalsy();
+    });
+    expect(setTheme).not.toHaveBeenCalled();
+  });
+
   test.todo('calls dotLottie.setTheme & dotLottie.resetTheme when themeId prop changes', async () => {
     const onLoad = vi.fn();
     const dotLottieRefCallback = vi.fn();
