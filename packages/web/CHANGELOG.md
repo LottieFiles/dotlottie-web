@@ -1,5 +1,15 @@
 # @lottiefiles/dotlottie-web
 
+## 0.85.0
+### Minor Changes
+
+- b32ed3a: Update dotlottie-rs to 85132f8 (v0.1.62, ThorVG 1.2.0-dev). A theme or slot changed on a still frame is now drawn right away (#1019, #1020).
+- 5674742: Load a SIMD build of the WASM engine, `dotlottie-player.simd.wasm`, in browsers that support WebAssembly SIMD, for faster software rendering. Other browsers keep loading `dotlottie-player.wasm`, and `setWasmUrl()` still loads exactly the file it is given: use the new `isWasmSimdSupported()` to choose one when you host the files yourself.
+
+### Patch Changes
+
+- 3b78bc5: Build the WASM engine with link-time optimisation again. The engine binaries are about 6% smaller: `dotlottie-player.wasm` goes from 1,301 kB to 1,222 kB.
+
 ## 0.84.0
 ### Minor Changes
 

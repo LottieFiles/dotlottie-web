@@ -1,5 +1,13 @@
 # @lottiefiles/dotlottie-react
 
+## 0.22.5
+### Patch Changes
+
+- Updated dependencies [b32ed3a]
+- Updated dependencies [3b78bc5]
+- Updated dependencies [5674742]
+  - @lottiefiles/dotlottie-web@0.85.0
+
 ## 0.22.4
 ### Patch Changes
 
