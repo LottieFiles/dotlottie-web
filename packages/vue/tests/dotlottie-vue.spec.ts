@@ -352,6 +352,12 @@ describe('DotLottieVue removed props', () => {
 
     props.themeData = undefined;
     await vi.waitFor(() => expect(centerPixel()).toEqual([255, 0, 0, 255]));
+
+    props.themeData = themeData;
+    await vi.waitFor(() => expect(centerPixel()).toEqual([255, 0, 255, 255]));
+
+    props.themeData = '';
+    await vi.waitFor(() => expect(centerPixel()).toEqual([255, 0, 0, 255]));
   });
 
   test('re-applies themeId when themeData is removed', async () => {

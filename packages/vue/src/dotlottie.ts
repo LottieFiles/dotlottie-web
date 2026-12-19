@@ -217,12 +217,14 @@ export const DotLottieVue = defineComponent({
       (newVal) => {
         if (!dotLottie) return;
 
-        if (typeof newVal !== 'undefined') {
+        if (newVal) {
           dotLottie.setThemeData(newVal);
         } else {
-          // The core rejects empty theme data, so reset and restore `themeId`.
+          // The core rejects empty theme data, so reset and restore any active theme.
+          const activeThemeId = themeId?.value || dotLottie.activeThemeId;
+
           dotLottie.resetTheme();
-          if (themeId?.value) dotLottie.setTheme(themeId.value);
+          if (activeThemeId) dotLottie.setTheme(activeThemeId);
         }
       },
     );
