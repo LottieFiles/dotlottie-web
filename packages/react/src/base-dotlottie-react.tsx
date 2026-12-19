@@ -117,6 +117,7 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
   const themeDataRef = useRef(themeData);
   const configRef = useRef<Omit<BaseDotLottieProps<T>, 'createDotLottie' | 'dotLottieRefCallback'> | undefined>(config);
   const isReloadingInCommitRef = useRef(false);
+  const isLoadInFlightRef = useRef(false);
   const pendingThemeClearRef = useRef(false);
 
   dotLottieRefCallbackRef.current = dotLottieRefCallback;
@@ -184,7 +185,11 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
 
         // The core clears theme data on every load. Attach to each new instance,
         // including instances created after the canvas detaches and reattaches.
+        isLoadInFlightRef.current = false;
+
         instance.addEventListener('load', () => {
+          isLoadInFlightRef.current = false;
+
           if (pendingThemeClearRef.current) {
             pendingThemeClearRef.current = false;
 
@@ -196,6 +201,10 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
           if (themeDataRef.current && !configRef.current?.themeId) {
             instance.setThemeData(themeDataRef.current);
           }
+        });
+
+        instance.addEventListener('loadError', () => {
+          isLoadInFlightRef.current = false;
         });
       }
       // else: React 19 StrictMode double attach without detach — reuse the live instance
@@ -297,10 +306,13 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
 
     if (typeof data !== 'string' && typeof data !== 'object') return;
 
-    dotLottieRef.current?.load({
-      data,
-      ...configRef.current,
-    });
+    if (dotLottieRef.current) {
+      isLoadInFlightRef.current = true;
+      dotLottieRef.current.load({
+        data,
+        ...configRef.current,
+      });
+    }
   }, [data]);
 
   useEffect(() => {
@@ -311,10 +323,13 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
 
     if (typeof src !== 'string') return;
 
-    dotLottieRef.current?.load({
-      src,
-      ...configRef.current,
-    });
+    if (dotLottieRef.current) {
+      isLoadInFlightRef.current = true;
+      dotLottieRef.current.load({
+        src,
+        ...configRef.current,
+      });
+    }
   }, [src]);
 
   useEffect(() => {
@@ -336,7 +351,7 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
       pendingThemeClearRef.current = false;
       dotLottieRef.current?.setTheme(themeId);
     } else if (typeof previousThemeId === 'string') {
-      if (isReloadingInCommitRef.current || !dotLottieRef.current?.isLoaded) {
+      if (isReloadingInCommitRef.current || isLoadInFlightRef.current || !dotLottieRef.current?.isLoaded) {
         pendingThemeClearRef.current = true;
       } else {
         pendingThemeClearRef.current = false;

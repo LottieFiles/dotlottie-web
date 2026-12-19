@@ -945,6 +945,38 @@ describe.each([
     expect(setTheme).not.toHaveBeenCalled();
   });
 
+  test('clears the theme when themeId is removed on the render right after a src change', async () => {
+    const themedSrc = new URL('../../../fixtures/multi_themes.lottie', import.meta.url).href;
+    const dotLottieRefCallback = vi.fn();
+    const { rerender } = await render(
+      <Component src={themedSrc} themeId="dark" dotLottieRefCallback={dotLottieRefCallback} />,
+    );
+
+    await vi.waitFor(() => {
+      expect(dotLottieRefCallback).toHaveBeenCalledTimes(1);
+    });
+
+    const instance = dotLottieRefCallback.mock.calls[0]?.[0];
+
+    await vi.waitFor(() => {
+      expect(instance?.isLoaded).toBe(true);
+      expect(instance?.activeThemeId).toBe('dark');
+    });
+
+    const onLoad = vi.fn();
+
+    instance.addEventListener('load', onLoad);
+    await rerender(
+      <Component src={`${themedSrc}?reload=2`} themeId="dark" dotLottieRefCallback={dotLottieRefCallback} />,
+    );
+    await rerender(<Component src={`${themedSrc}?reload=2`} dotLottieRefCallback={dotLottieRefCallback} />);
+
+    await vi.waitFor(() => {
+      expect(onLoad).toHaveBeenCalledTimes(1);
+      expect(instance.activeThemeId).toBeFalsy();
+    });
+  });
+
   test('preserves imperative theme applied via instance.load when themeId prop is not set', async () => {
     const themedSrc = new URL('../../../fixtures/multi_themes.lottie', import.meta.url).href;
     const dotLottieRefCallback = vi.fn();
