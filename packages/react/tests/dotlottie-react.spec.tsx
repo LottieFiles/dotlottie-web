@@ -945,6 +945,28 @@ describe.each([
     expect(setTheme).not.toHaveBeenCalled();
   });
 
+  test('preserves imperative theme applied via instance.load when themeId prop is not set', async () => {
+    const themedSrc = new URL('../../../fixtures/multi_themes.lottie', import.meta.url).href;
+    const dotLottieRefCallback = vi.fn();
+
+    await render(<Component src={themedSrc} dotLottieRefCallback={dotLottieRefCallback} />);
+    const instance = dotLottieRefCallback.mock.calls[0]?.[0];
+
+    await vi.waitFor(() => {
+      expect(instance?.isLoaded).toBe(true);
+    });
+
+    const onLoad = vi.fn();
+
+    instance.addEventListener('load', onLoad);
+    instance.load({ src: `${themedSrc}?imperative=1`, themeId: 'dark' });
+
+    await vi.waitFor(() => {
+      expect(onLoad).toHaveBeenCalledTimes(1);
+      expect(instance.activeThemeId).toBe('dark');
+    });
+  });
+
   test.todo('calls dotLottie.setTheme & dotLottie.resetTheme when themeId prop changes', async () => {
     const onLoad = vi.fn();
     const dotLottieRefCallback = vi.fn();

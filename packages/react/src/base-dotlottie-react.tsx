@@ -117,6 +117,7 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
   const themeDataRef = useRef(themeData);
   const configRef = useRef<Omit<BaseDotLottieProps<T>, 'createDotLottie' | 'dotLottieRefCallback'> | undefined>(config);
   const isReloadingInCommitRef = useRef(false);
+  const pendingThemeClearRef = useRef(false);
 
   dotLottieRefCallbackRef.current = dotLottieRefCallback;
   configRef.current = config;
@@ -184,8 +185,12 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
         // The core clears theme data on every load. Attach to each new instance,
         // including instances created after the canvas detaches and reattaches.
         instance.addEventListener('load', () => {
-          if (!configRef.current?.themeId && instance.activeThemeId) {
-            instance.setTheme('');
+          if (pendingThemeClearRef.current) {
+            pendingThemeClearRef.current = false;
+
+            if (!configRef.current?.themeId && instance.activeThemeId) {
+              instance.setTheme('');
+            }
           }
 
           if (themeDataRef.current && !configRef.current?.themeId) {
@@ -328,17 +333,19 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
     previousThemeIdRef.current = themeId;
 
     if (typeof themeId === 'string') {
+      pendingThemeClearRef.current = false;
       dotLottieRef.current?.setTheme(themeId);
-    } else if (
-      typeof previousThemeId === 'string' &&
-      !isReloadingInCommitRef.current &&
-      dotLottieRef.current?.isLoaded
-    ) {
-      // An empty ID clears the theme. Only do it on removal, so themeData is left alone otherwise.
-      dotLottieRef.current.setTheme('');
+    } else if (typeof previousThemeId === 'string') {
+      if (isReloadingInCommitRef.current || !dotLottieRef.current?.isLoaded) {
+        pendingThemeClearRef.current = true;
+      } else {
+        pendingThemeClearRef.current = false;
+        // An empty ID clears the theme. Only do it on removal, so themeData is left alone otherwise.
+        dotLottieRef.current.setTheme('');
 
-      if (themeDataRef.current) {
-        dotLottieRef.current.setThemeData(themeDataRef.current);
+        if (themeDataRef.current) {
+          dotLottieRef.current.setThemeData(themeDataRef.current);
+        }
       }
     }
   }, [themeId]);
