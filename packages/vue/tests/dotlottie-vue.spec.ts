@@ -310,3 +310,86 @@ describe('DotLottieVue themeId', () => {
     expect(setTheme).toHaveBeenLastCalledWith('');
   });
 });
+
+describe('DotLottieVue removed props', () => {
+  const slotted = JSON.stringify({
+    v: '5.7.0',
+    fr: 30,
+    ip: 0,
+    op: 30,
+    w: 100,
+    h: 100,
+    slots: { c0: { p: { a: 0, k: [1, 0, 0, 1] } } },
+    layers: [
+      {
+        ty: 4,
+        ip: 0,
+        op: 30,
+        st: 0,
+        ks: {},
+        shapes: [
+          { ty: 'rc', p: { a: 0, k: [50, 50] }, s: { a: 0, k: [100, 100] }, r: { a: 0, k: 0 } },
+          { ty: 'fl', c: { sid: 'c0', a: 0, k: [1, 0, 0, 1] }, o: { a: 0, k: 100 } },
+        ],
+      },
+    ],
+  });
+
+  test('restores the original colors when themeData is removed', async () => {
+    const props = reactive<{ data: string; themeData?: string }>({ data: slotted });
+    const { instance } = mount(props);
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+
+    const canvas = instance().canvas as HTMLCanvasElement;
+    const centerPixel = (): number[] =>
+      Array.from(
+        canvas.getContext('2d')!.getImageData(Math.floor(canvas.width / 2), Math.floor(canvas.height / 2), 1, 1).data,
+      );
+
+    props.themeData = themeData;
+    await vi.waitFor(() => expect(centerPixel()).toEqual([255, 0, 255, 255]));
+
+    props.themeData = undefined;
+    await vi.waitFor(() => expect(centerPixel()).toEqual([255, 0, 0, 255]));
+  });
+
+  test('re-applies themeId when themeData is removed', async () => {
+    const props = reactive<{ src: string; themeId?: string; themeData?: string }>({
+      src: dotLottieSrc,
+      themeId: 'missing-theme',
+      themeData,
+    });
+    const { instance } = mount(props);
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+
+    const player = instance();
+    const resetTheme = vi.spyOn(player, 'resetTheme');
+    const setTheme = vi.spyOn(player, 'setTheme');
+
+    props.themeData = undefined;
+    await nextTick();
+
+    expect(resetTheme).toHaveBeenCalled();
+    expect(setTheme).toHaveBeenLastCalledWith('missing-theme');
+  });
+
+  test('restores the default layout when the layout prop is removed', async () => {
+    const props = reactive<{ src: string; layout?: { fit: 'cover'; align: [number, number] } }>({
+      src: lottieSrc,
+      layout: { fit: 'cover', align: [0, 0] },
+    });
+    const { instance } = mount(props);
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+
+    const player = instance();
+    expect(player.layout?.fit).toBe('cover');
+
+    props.layout = undefined;
+    await nextTick();
+
+    expect(player.layout).toEqual({ fit: 'contain', align: [0.5, 0.5] });
+  });
+});
