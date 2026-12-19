@@ -1,6 +1,6 @@
 {
   "name": "@lottiefiles/dotlottie-web",
-  "version": "0.83.2",
+  "version": "0.84.0",
   "type": "module",
   "description": "Lottie and DotLottie player for the web",
   "repository": {
@@ -36,6 +36,7 @@
     },
     "./dotlottie.worker.js": "./dist/dotlottie.worker.js",
     "./dotlottie-player.wasm": "./dist/dotlottie-player.wasm",
+    "./dotlottie-player.simd.wasm": "./dist/dotlottie-player.simd.wasm",
     "./webgl/dotlottie-player.wasm": "./dist/webgl/dotlottie-player.wasm",
     "./webgpu/dotlottie-player.wasm": "./dist/webgpu/dotlottie-player.wasm"
   },

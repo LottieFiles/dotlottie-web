@@ -1,7 +1,36 @@
 type WasmInitInput = string | BufferSource;
 type WasmInitFn = (options: { module_or_path: WasmInitInput }) => Promise<unknown>;
 
-export function createWasmLoader(initFn: WasmInitFn, primaryUrl: string, backupUrl: string) {
+interface WasmUrls {
+  backupUrl: string;
+  primaryUrl: string;
+}
+
+/**
+ * Whether this browser or runtime supports WebAssembly SIMD.
+ *
+ * The player checks this itself when it loads from the default CDN URLs. Use it when you
+ * host the WASM files yourself, to choose which one to pass to `setWasmUrl()`:
+ * `dotlottie-player.simd.wasm` fails to compile where SIMD is missing.
+ */
+export function isWasmSimdSupported(): boolean {
+  try {
+    // (module (func (result v128) i32.const 0 i8x16.splat i8x16.popcnt))
+    return WebAssembly.validate(
+      new Uint8Array([
+        0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11,
+      ]),
+    );
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * @param simd - URLs of the SIMD build, tried first where the engine supports SIMD.
+ * Any failure falls through to `primaryUrl`. Ignored once `setWasmUrl()` is called.
+ */
+export function createWasmLoader(initFn: WasmInitFn, primaryUrl: string, backupUrl: string, simd?: WasmUrls) {
   let initPromise: Promise<void> | null = null;
   let wasmUrl = primaryUrl;
   // null once setWasmUrl() opts out of the CDN fallback.
@@ -37,6 +66,24 @@ export function createWasmLoader(initFn: WasmInitFn, primaryUrl: string, backupU
     }
   }
 
+  // Same order as the default chain below: streaming from both URLs, then buffered.
+  // Every step is a default URL, so each one stops once setWasmUrl() opts out.
+  async function loadSimd(urls: WasmUrls): Promise<Error | null> {
+    let lastError: Error | null = null;
+
+    for (const load of [initFromUrl, initFromBytes]) {
+      for (const url of [urls.primaryUrl, urls.backupUrl]) {
+        if (fallbackUrl === null) return lastError ?? new Error('superseded by setWasmUrl()');
+
+        lastError = await attempt(load, url);
+
+        if (!lastError) return null;
+      }
+    }
+
+    return lastError;
+  }
+
   return {
     load(): Promise<void> {
       if (!initPromise) {
@@ -47,6 +94,14 @@ export function createWasmLoader(initFn: WasmInitFn, primaryUrl: string, backupU
         let thisAttempt: Promise<void> | null = null;
 
         thisAttempt = (async () => {
+          if (simd && fallbackUrl !== null && isWasmSimdSupported()) {
+            const simdError = await loadSimd(simd);
+
+            if (!simdError) return;
+
+            console.warn(`SIMD WASM load failed, using the non-SIMD build: ${simdError.message}`);
+          }
+
           const primaryError = await attempt(initFromUrl, primary);
 
           if (!primaryError) return;

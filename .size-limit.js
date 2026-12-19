@@ -6,7 +6,16 @@ export default [
   },
   {
     name: '@lottiefiles/dotlottie-web WASM',
-    path: 'packages/web/dist/*.wasm',
+    path: 'packages/web/dist/dotlottie-player.wasm',
+    modifyWebpackConfig: (config) => {
+      config.experiments = {
+        asyncWebAssembly: true,
+      };
+    },
+  },
+  {
+    name: '@lottiefiles/dotlottie-web WASM (SIMD)',
+    path: 'packages/web/dist/dotlottie-player.simd.wasm',
     modifyWebpackConfig: (config) => {
       config.experiments = {
         asyncWebAssembly: true,
