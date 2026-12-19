@@ -80,6 +80,7 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const previousSrcRef = useRef(src);
   const previousDataRef = useRef(data);
+  const previousThemeIdRef = useRef(themeId);
   const initialStateMachineIdRef = useRef(stateMachineId);
   const dotLottieRefCallbackRef = useRef<RefCallback<T | null> | undefined>(dotLottieRefCallback);
   const pendingDestroyRef = useRef<{
@@ -314,11 +315,19 @@ export const BaseDotLottieReact = <T extends DotLottie | DotLottieWorker>({
   }, [animationId]);
 
   useEffect(() => {
+    const previousThemeId = previousThemeIdRef.current;
+
+    previousThemeIdRef.current = themeId;
+
     if (typeof themeId === 'string') {
       dotLottieRef.current?.setTheme(themeId);
-    } else {
-      // TODO: implement it for worker
-      // dotLottieRef.current?.resetTheme();
+    } else if (typeof previousThemeId === 'string') {
+      // An empty ID clears the theme. Only do it on removal, so themeData is left alone otherwise.
+      dotLottieRef.current?.setTheme('');
+
+      if (themeDataRef.current) {
+        dotLottieRef.current?.setThemeData(themeDataRef.current);
+      }
     }
   }, [themeId]);
 
