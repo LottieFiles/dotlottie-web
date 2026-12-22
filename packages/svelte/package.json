@@ -71,7 +71,7 @@
     "svelte-check": "^4.4.6",
     "tslib": "^2.4.1",
     "typescript": "6.0.3",
-    "vite": "^8.0.12",
+    "vite": "^6.4.6",
     "vitest": "^4.1.11",
     "vitest-browser-svelte": "^2.0.2"
   },
