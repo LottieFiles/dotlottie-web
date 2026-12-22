@@ -215,8 +215,16 @@ export const DotLottieVue = defineComponent({
     watch(
       () => props.themeData,
       (newVal) => {
-        if (dotLottie && typeof newVal !== 'undefined') {
+        if (!dotLottie) return;
+
+        if (newVal) {
           dotLottie.setThemeData(newVal);
+        } else {
+          // The core rejects empty theme data, so reset and restore any active theme.
+          const activeThemeId = themeId?.value || dotLottie.activeThemeId;
+
+          dotLottie.resetTheme();
+          if (activeThemeId) dotLottie.setTheme(activeThemeId);
         }
       },
     );
@@ -261,8 +269,8 @@ export const DotLottieVue = defineComponent({
     watch(
       () => layout?.value,
       (newVal) => {
-        if (dotLottie && typeof newVal !== 'undefined') {
-          dotLottie.setLayout(newVal);
+        if (dotLottie) {
+          dotLottie.setLayout(newVal ?? {});
         }
       },
       { deep: true },
