@@ -20,6 +20,11 @@ declare module '*?worker&inline' {
   export default InlineWorker;
 }
 
+// Its own types are not found with moduleResolution=node10.
+declare module 'vitest/browser' {
+  export * from '@vitest/browser/context';
+}
+
 declare var __PACKAGE_NAME__: string;
 declare var __PACKAGE_VERSION__: string;
 declare var __dotLottieWorkerUrl: string | undefined;

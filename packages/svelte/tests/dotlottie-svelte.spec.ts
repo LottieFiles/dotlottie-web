@@ -12,6 +12,8 @@ const dotLottieSrc = new URL('../../../fixtures/test.lottie', import.meta.url).h
 // eslint-disable-next-line node/no-unsupported-features/node-builtins
 const lottieSrc = new URL('../../../fixtures/test.json', import.meta.url).href;
 // eslint-disable-next-line node/no-unsupported-features/node-builtins
+const scriptSrc = new URL('../../web/tests/fixtures/scripts/alone.lottie', import.meta.url).href;
+// eslint-disable-next-line node/no-unsupported-features/node-builtins
 const smSrc = new URL('../../../fixtures/sm.lottie', import.meta.url).href;
 
 describe('DotLottieSvelte', () => {
@@ -1036,5 +1038,19 @@ describe('DotLottieSvelte', () => {
     });
 
     expect(setThemeData?.mock.results.every((result) => result.value === false)).toBe(true);
+  });
+
+  test.each([undefined, false])('starts a script unless autoplayScripts is false: %s', async (autoplayScripts) => {
+    const onLoad = vi.fn();
+    const { container } = render(DotLottieSvelte, {
+      src: scriptSrc,
+      captureInput: true,
+      ...(autoplayScripts === undefined ? {} : { autoplayScripts }),
+      dotLottieRefCallback: (player: DotLottie) =>
+        player.addEventListener('load', () => onLoad(player.isScriptRunning)),
+    });
+
+    await vi.waitFor(() => expect(onLoad).toHaveBeenCalledWith(autoplayScripts ?? true));
+    expect(container.querySelector('canvas')?.style.touchAction).toBe(autoplayScripts === false ? '' : 'none');
   });
 });

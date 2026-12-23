@@ -11,6 +11,7 @@ import type {
   ReadyEvent,
   RenderErrorEvent,
   RenderEvent,
+  ScriptErrorEvent,
   StateMachineBooleanInputValueChangeEvent,
   StateMachineCustomEvent,
   StateMachineErrorEvent,
@@ -26,6 +27,7 @@ import type {
   StopEvent,
   UnfreezeEvent,
 } from '../event-manager';
+import type { ScriptInputEvent } from '../script-input';
 import type {
   BezierPathSlotValue,
   ColorSlotValue,
@@ -45,6 +47,10 @@ import type {
 import type { DotLottieInstanceState } from './dotlottie';
 
 export interface MethodParamsMap {
+  addScriptInput: {
+    events: ScriptInputEvent[];
+    instanceId: string;
+  };
   animationSize: {
     instanceId: string;
   };
@@ -73,6 +79,10 @@ export interface MethodParamsMap {
   loadAnimation: {
     animationId: string;
     instanceId: string;
+  };
+  loadScript: {
+    instanceId: string;
+    scriptId: string;
   };
   pause: {
     instanceId: string;
@@ -347,6 +357,9 @@ export interface MethodParamsMap {
   unfreeze: {
     instanceId: string;
   };
+  unloadScript: {
+    instanceId: string;
+  };
 }
 
 export interface RpcRequest<T extends keyof MethodParamsMap> {
@@ -359,6 +372,7 @@ export interface RpcRequest<T extends keyof MethodParamsMap> {
 export type AnyRpcRequest = { [K in keyof MethodParamsMap]: RpcRequest<K> }[keyof MethodParamsMap];
 
 export interface MethodResultMap {
+  addScriptInput: undefined;
   animationSize: {
     height: number;
     width: number;
@@ -374,6 +388,7 @@ export interface MethodResultMap {
   getTransform: Transform | undefined;
   load: undefined;
   loadAnimation: undefined;
+  loadScript: boolean;
   onComplete: {
     event: CompleteEvent;
     instanceId: string;
@@ -420,6 +435,10 @@ export interface MethodResultMap {
   };
   onRenderError: {
     event: RenderErrorEvent;
+    instanceId: string;
+  };
+  onScriptError: {
+    event: ScriptErrorEvent;
     instanceId: string;
   };
   onStateMachineBooleanInputValueChange: {
@@ -545,6 +564,7 @@ export interface MethodResultMap {
   stateMachineStop: boolean;
   stop: undefined;
   unfreeze: undefined;
+  unloadScript: undefined;
 }
 
 export interface RpcResponse<U extends keyof MethodResultMap> {

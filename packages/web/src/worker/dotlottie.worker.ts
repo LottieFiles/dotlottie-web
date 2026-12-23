@@ -15,6 +15,7 @@ import type {
   ReadyEvent,
   RenderErrorEvent,
   RenderEvent,
+  ScriptErrorEvent,
   StateMachineBooleanInputValueChangeEvent,
   StateMachineCustomEvent,
   StateMachineErrorEvent,
@@ -212,6 +213,19 @@ const eventHandlerMap: Record<EventType, (instanceId: string) => (event: Event) 
       result: {
         instanceId,
         event: destroyEvent,
+      },
+    };
+
+    self.postMessage(response);
+  },
+  scriptError: (instanceId: string) => (event: Event) => {
+    const scriptErrorEvent = event as ScriptErrorEvent;
+    const response: RpcResponse<'onScriptError'> = {
+      id: '',
+      method: 'onScriptError',
+      result: {
+        instanceId,
+        event: scriptErrorEvent,
       },
     };
 
@@ -449,6 +463,7 @@ const commands: {
       segment: instance.segment,
       layout: instance.layout,
       isReady: instance.isReady,
+      isScriptRunning: instance.isScriptRunning,
       manifest: instance.manifest,
     };
 
@@ -828,6 +843,7 @@ const commands: {
       'unfreeze',
       'render',
       'ready',
+      'scriptError',
       'stateMachineStart',
       'stateMachineStop',
       'stateMachineTransition',
@@ -895,6 +911,33 @@ const commands: {
     }
 
     instance.loadAnimation(animationId);
+  },
+  loadScript: (request) => {
+    const instanceId = request.params.instanceId;
+    const scriptId = request.params.scriptId;
+
+    const instance = instancesMap.get(instanceId);
+
+    if (!instance) {
+      throw new Error(`Instance with id ${instanceId} does not exist.`);
+    }
+
+    return instance.loadScript(scriptId);
+  },
+  unloadScript: (request) => {
+    const instanceId = request.params.instanceId;
+
+    const instance = instancesMap.get(instanceId);
+
+    if (!instance) {
+      throw new Error(`Instance with id ${instanceId} does not exist.`);
+    }
+
+    instance.unloadScript();
+  },
+  addScriptInput: (request) => {
+    // What was sent as the instance was destroyed is of no use.
+    instancesMap.get(request.params.instanceId)?.addScriptInput(request.params.events);
   },
   setTheme: (request) => {
     const instanceId = request.params.instanceId;

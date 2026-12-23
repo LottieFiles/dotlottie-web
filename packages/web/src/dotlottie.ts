@@ -11,6 +11,7 @@ import type { EventListener, EventType } from './event-manager';
 import { EventManager } from './event-manager';
 import { OffscreenObserver } from './offscreen-observer';
 import { CanvasResizeObserver } from './resize-observer';
+import { listenForScriptInput, releasedScriptInput, type ScriptInputEvent, scriptInputAge } from './script-input';
 import type {
   AssetResolver,
   BezierPath,
@@ -201,6 +202,13 @@ export class DotLottie {
 
   private _segment: [number, number] | null = null;
 
+  private _captureInput = false;
+
+  // What happened since the last frame, for the script.
+  private _scriptInput: ScriptInputEvent[] = [];
+
+  private _stopScriptInput: (() => void) | null = null;
+
   /**
    * Creates a new DotLottie player instance for rendering Lottie animations.
    * Initializes the WASM module, event system, and loads animation if src or data is provided in config.
@@ -259,6 +267,8 @@ export class DotLottie {
           config.layout?.align?.[1] ?? 0.5,
         );
         this._applyAssetResolver(config.assetResolver ?? null);
+        this._dotLottieCore.set_autoplay_scripts(config.autoplayScripts ?? true);
+        this._captureInput = config.captureInput ?? false;
 
         this._stateMachineId = config.stateMachineId ?? '';
         this._themeId = config.themeId ?? '';
@@ -460,7 +470,7 @@ export class DotLottie {
           queueMicrotask(() => {
             this._isStateMachineRunning = false;
             this._eventManager.dispatch({ type: 'stateMachineStop' });
-            if (this._dotLottieCore?.status() !== CoreStatus.Playing) {
+            if (!this._needsFrames()) {
               this._stopAnimationLoop();
             }
           });
@@ -676,6 +686,9 @@ export class DotLottie {
 
       this._draw();
 
+      this._reportScriptError();
+      this._updateScriptInput();
+
       if (this._stateMachineId) {
         const smLoaded = this.stateMachineLoad(this._stateMachineId);
 
@@ -689,6 +702,8 @@ export class DotLottie {
       } else if (this._dotLottieCore.status() === CoreStatus.Playing) {
         this._startAnimationLoop();
       }
+
+      if (this.isScriptRunning) this._startAnimationLoop();
 
       if (IS_BROWSER && this._canvas instanceof HTMLCanvasElement) {
         if (this._renderConfig.freezeOnOffscreen) {
@@ -910,7 +925,16 @@ export class DotLottie {
    * Check this before calling play() or other playback methods to ensure the animation is ready.
    */
   public get isLoaded(): boolean {
-    return (this._dotLottieCore?.status() ?? CoreStatus.Idle) !== CoreStatus.Idle;
+    // A script may run without any animation.
+    return (this._dotLottieCore?.status() ?? CoreStatus.Idle) !== CoreStatus.Idle || this.isScriptRunning;
+  }
+
+  /**
+   * Indicates whether a script is running, over the animation or by itself.
+   * It runs until it fails, is unloaded, or other content is loaded, also while the animation is paused.
+   */
+  public get isScriptRunning(): boolean {
+    return this._dotLottieCore?.is_script_running() ?? false;
   }
 
   /**
@@ -1041,6 +1065,8 @@ export class DotLottie {
       config.layout?.align?.[1] ?? 0.5,
     );
     this._applyAssetResolver(config.assetResolver ?? null);
+    this._dotLottieCore.set_autoplay_scripts(config.autoplayScripts ?? true);
+    this._captureInput = config.captureInput ?? false;
     if (config.volume !== undefined) this.setVolume(config.volume);
 
     if (config.data) {
@@ -1158,6 +1184,9 @@ export class DotLottie {
   }
 
   private _cleanupCanvas(): void {
+    this._stopScriptInput?.();
+    this._stopScriptInput = null;
+
     if (this._canvas && IS_BROWSER && this._canvas instanceof HTMLCanvasElement) {
       OffscreenObserver.unobserve(this._canvas);
       CanvasResizeObserver.unobserve(this._canvas);
@@ -1186,6 +1215,8 @@ export class DotLottie {
       }
     }
 
+    this._updateScriptInput();
+
     if (this._canvas && this._dotLottieCore && this.isLoaded) {
       const resized = this._setupTarget(this._canvas.width, this._canvas.height);
 
@@ -1208,16 +1239,16 @@ export class DotLottie {
     this._lastFrameTime = null;
   }
 
+  /**
+   * Whether anything may change from one frame to the next: the animation plays, or the state
+   * machine or a script runs.
+   */
+  private _needsFrames(): boolean {
+    return this._dotLottieCore?.status() === CoreStatus.Playing || this._isStateMachineRunning || this.isScriptRunning;
+  }
+
   private _startAnimationLoop(): void {
-    // Start if we don't already have an active loop and either:
-    // 1. The animation should be playing, OR
-    // 2. The state machine is running
-    if (
-      this._animationFrameId === null &&
-      this._dotLottieCore &&
-      !this._isFrozen &&
-      (this._dotLottieCore.status() === CoreStatus.Playing || this._isStateMachineRunning)
-    ) {
+    if (this._animationFrameId === null && this._dotLottieCore && !this._isFrozen && this._needsFrames()) {
       this._animationFrameId = this._frameManager.requestAnimationFrame(this._boundAnimationLoop);
     }
   }
@@ -1229,8 +1260,7 @@ export class DotLottie {
       return;
     }
 
-    // Continue the loop if either the animation is playing OR the state machine is running
-    if (this._dotLottieCore.status() !== CoreStatus.Playing && !this._isStateMachineRunning) {
+    if (!this._needsFrames()) {
       this._stopAnimationLoop();
 
       return;
@@ -1243,7 +1273,16 @@ export class DotLottie {
 
       this._lastFrameTime = time;
 
+      const hadScript = this.isScriptRunning;
+
+      if (hadScript) this._sendScriptInput(this._dotLottieCore);
+
       const advanced = this._isStateMachineRunning ? this._dotLottieCore.sm_tick(dt) : this._dotLottieCore.tick(dt);
+
+      if (hadScript && !this.isScriptRunning) {
+        this._reportScriptError();
+        this._updateScriptInput();
+      }
 
       if (this._isStateMachineRunning) {
         this._drainSmEvents();
@@ -1288,13 +1327,19 @@ export class DotLottie {
     if (playing || this._dotLottieCore.status() === CoreStatus.Playing) {
       this._isFrozen = false;
       this._startAnimationLoop();
+    } else if (this.isScriptRunning) {
+      this._startAnimationLoop();
     }
 
-    /*
-      Check if the canvas is offscreen and freezing is enabled
-      If freezeOnOffscreen is true and the canvas is currently outside the viewport,
-      we immediately freeze the animation to avoid unnecessary rendering and performance overhead.
-    */
+    this._freezeIfOffscreen();
+  }
+
+  /*
+    Check if the canvas is offscreen and freezing is enabled
+    If freezeOnOffscreen is true and the canvas is currently outside the viewport,
+    we immediately freeze the animation to avoid unnecessary rendering and performance overhead.
+  */
+  private _freezeIfOffscreen(): void {
     if (
       this._canvas &&
       IS_BROWSER &&
@@ -1317,7 +1362,8 @@ export class DotLottie {
 
     this._drainPlayerEvents();
 
-    this._stopAnimationLoop();
+    // A script goes on without the animation.
+    if (!this.isScriptRunning) this._stopAnimationLoop();
   }
 
   /**
@@ -1331,7 +1377,7 @@ export class DotLottie {
 
     this._drainPlayerEvents();
 
-    this._stopAnimationLoop();
+    if (!this.isScriptRunning) this._stopAnimationLoop();
 
     if (ok) {
       // FIXME: frame is not triggered from the dotlottie-rs core on stop()
@@ -1528,6 +1574,9 @@ export class DotLottie {
     this._stopAnimationLoop();
 
     this._isFrozen = true;
+
+    // It hears of nothing until it goes on, so what is held now may be let go by then.
+    if (this.isScriptRunning) this._scriptInput = [releasedScriptInput()];
 
     this._eventManager.dispatch({ type: 'freeze' });
   }
@@ -1741,6 +1790,107 @@ export class DotLottie {
     } else {
       this._dispatchError(`Failed to load animation with id: ${animationId}`);
     }
+  }
+
+  /**
+   * Starts a script of the loaded dotLottie file, over the animation or by itself. It replaces the
+   * one that runs. Use this to choose one, or with autoplayScripts set to false.
+   * If it cannot be started a 'scriptError' event says why.
+   * @param scriptId - ID of the script to start (must exist in the manifest)
+   * @returns True if the script was started, false otherwise
+   */
+  public loadScript(scriptId: string): boolean {
+    if (this._dotLottieCore === null || !this._canvas) return false;
+
+    this._syncCanvasSize();
+    this._setupTarget(this._canvas.width, this._canvas.height);
+
+    try {
+      this._dotLottieCore.load_script(scriptId);
+    } catch (error) {
+      this._dispatchScriptError(error as Error);
+    }
+
+    this._onScriptChange();
+    this._startAnimationLoop();
+    this._freezeIfOffscreen();
+
+    return this.isScriptRunning;
+  }
+
+  /**
+   * Stops the script that runs, if there is one, and clears what it drew.
+   */
+  public unloadScript(): void {
+    if (this._dotLottieCore === null) return;
+
+    this._dotLottieCore.unload_script();
+
+    this._onScriptChange();
+    if (!this._needsFrames()) this._stopAnimationLoop();
+  }
+
+  private _onScriptChange(): void {
+    this._updateScriptInput();
+    this._dotLottieCore?.render();
+    this._drainPlayerEvents();
+    this._draw();
+  }
+
+  private _reportScriptError(): void {
+    const message = this._dotLottieCore?.script_error();
+
+    if (message) this._dispatchScriptError(new Error(message));
+  }
+
+  private _dispatchScriptError(error: Error): void {
+    // After 'load', which is dispatched in the same way.
+    setTimeout(() => this._eventManager.dispatch({ type: 'scriptError', error }), 0);
+  }
+
+  /** Listens to the canvas while a script runs, and only then. */
+  private _updateScriptInput(): void {
+    if (!this.isScriptRunning) {
+      this._stopScriptInput?.();
+      this._stopScriptInput = null;
+      this._scriptInput = [];
+    } else if (IS_BROWSER && this._canvas instanceof HTMLCanvasElement) {
+      this._stopScriptInput ??= listenForScriptInput(this._canvas, this._captureInput, (events) =>
+        this.addScriptInput(events),
+      );
+    }
+  }
+
+  /**
+   * @internal
+   * Keeps what happened on the canvas for the script's next frame. For DotLottieWorker, whose canvas
+   * is on the page.
+   */
+  public addScriptInput(events: ScriptInputEvent[]): void {
+    if (this.isScriptRunning && !this._isFrozen) this._scriptInput.push(...events);
+  }
+
+  private _sendScriptInput(core: DotLottiePlayerWasm): void {
+    if (this._scriptInput.length === 0 || !this._canvas) return;
+
+    const { height, width } = this._canvas;
+
+    for (const [kind, modifiers, pointer, code, x, y, dx, dy, pressure, time] of this._scriptInput) {
+      core.script_input(
+        kind,
+        modifiers,
+        pointer,
+        code,
+        x * width,
+        y * height,
+        dx * width,
+        dy * height,
+        pressure,
+        scriptInputAge(time),
+      );
+    }
+
+    this._scriptInput.length = 0;
   }
 
   /**
@@ -2365,8 +2515,7 @@ export class DotLottie {
       this._isStateMachineRunning = false;
       this._cleanupStateMachineListeners();
 
-      // Stop animation loop if animation is not playing
-      if (this._dotLottieCore.status() !== CoreStatus.Playing) {
+      if (!this._needsFrames()) {
         this._stopAnimationLoop();
       }
     }

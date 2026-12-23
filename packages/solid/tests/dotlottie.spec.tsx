@@ -39,18 +39,28 @@ const { DotLottieSolid } = await import('../src/dotlottie');
 const { useDotLottie } = await vi.importActual<typeof import('../src/use-dotlottie')>('../src/use-dotlottie');
 
 describe('DotLottieSolid', () => {
-  it('passes backgroundColor and layout to the player instead of the canvas', () => {
+  it('passes what is for the player to it instead of the canvas', () => {
     const layout: NonNullable<Config['layout']> = { fit: 'cover', align: [0, 0] };
 
     createRoot((dispose) => {
-      DotLottieSolid({ src: 'animation.lottie', backgroundColor: '#ff0000', layout, id: 'player' });
+      DotLottieSolid({
+        src: 'animation.lottie',
+        autoplayScripts: false,
+        backgroundColor: '#ff0000',
+        captureInput: true,
+        layout,
+        id: 'player',
+      });
       dispose();
     });
 
     expect(captured.playerProps?.backgroundColor).toBe('#ff0000');
     expect(captured.playerProps?.layout).toEqual(layout);
-    expect(captured.canvasProps).not.toHaveProperty('backgroundColor');
-    expect(captured.canvasProps).not.toHaveProperty('layout');
+    expect(captured.playerProps?.autoplayScripts).toBe(false);
+    expect(captured.playerProps?.captureInput).toBe(true);
+    for (const name of ['backgroundColor', 'layout', 'autoplayScripts', 'captureInput']) {
+      expect(captured.canvasProps).not.toHaveProperty(name);
+    }
     expect(captured.canvasProps?.id).toBe('player');
   });
 });

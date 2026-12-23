@@ -4,6 +4,8 @@
 
 	interface DotLottieSvelteProps {
 		autoplay?: Config['autoplay'];
+		autoplayScripts?: Config['autoplayScripts'];
+		captureInput?: Config['captureInput'];
 		backgroundColor?: Config['backgroundColor'];
 		data?: Config['data'];
 		loop?: Config['loop'];
@@ -29,6 +31,8 @@
 
 	let {
 		autoplay = false,
+		autoplayScripts = true,
+		captureInput = false,
 		backgroundColor = undefined,
 		data = undefined,
 		loop = false,
@@ -71,6 +75,8 @@
 				canvas: currentCanvas,
 				src,
 				autoplay: autoplay && !playOnHover,
+				autoplayScripts,
+				captureInput,
 				loop,
 				loopCount,
 				speed,
@@ -217,6 +223,8 @@
 				src,
 				...untrack(() => ({
 					autoplay: autoplay && !playOnHover,
+					autoplayScripts,
+					captureInput,
 					loop,
 					loopCount,
 					speed,
@@ -251,6 +259,8 @@
 				...untrack(() => ({
 					src,
 					autoplay: autoplay && !playOnHover,
+					autoplayScripts,
+					captureInput,
 					loop,
 					loopCount,
 					speed,

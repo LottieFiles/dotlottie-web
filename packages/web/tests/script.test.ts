@@ -1,0 +1,326 @@
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
+import { userEvent } from 'vitest/browser';
+
+import type { Config } from '../src';
+import { DotLottie, DotLottieWorker } from '../src';
+
+import { addWasmCSPPolicy, createCanvas, sleep } from './test-utils';
+
+// How these are made, and what the scripts do, is in the folder.
+const file = (name: string): string => new URL(`./fixtures/scripts/${name}.lottie`, import.meta.url).href;
+const wasmUrl = new URL('../src/core/dotlottie-player.wasm', import.meta.url).href;
+
+DotLottie.setWasmUrl(wasmUrl);
+DotLottieWorker.setWasmUrl(wasmUrl);
+
+let cleanupWasmCSPPolicy: () => void;
+
+beforeAll(() => {
+  cleanupWasmCSPPolicy = addWasmCSPPolicy();
+});
+
+afterAll(() => {
+  cleanupWasmCSPPolicy();
+});
+
+const NOTHING = 'nothing';
+
+/** What is drawn at a place of the stage, which is 100 by 100. */
+function colorAt(canvas: HTMLCanvasElement, x: number, y: number): string {
+  const copy = document.createElement('canvas');
+  copy.width = 100;
+  copy.height = 100;
+  const context = copy.getContext('2d') as CanvasRenderingContext2D;
+
+  // Also works if the canvas was given to a worker.
+  context.drawImage(canvas, 0, 0, 100, 100);
+  const [r, g, b, a] = context.getImageData(x, y, 1, 1).data;
+  const names = [r && 'red', g && 'green', b && 'blue'].filter(Boolean).join('+');
+
+  return a === 0 ? NOTHING : names || 'black';
+}
+
+/** Waits until that is drawn at a place: what a worker draws takes a while to be on the page. */
+async function becomes(canvas: HTMLCanvasElement, x: number, y: number, color: string): Promise<void> {
+  await vi.waitFor(() => expect(colorAt(canvas, x, y)).toBe(color), { interval: 10, timeout: 2000 });
+}
+
+/** All that is drawn at a place within some time. */
+async function colorsAt(canvas: HTMLCanvasElement, x: number, y: number, ms = 250): Promise<string[]> {
+  const colors = new Set<string>();
+
+  for (const end = performance.now() + ms; performance.now() < end; ) {
+    await new Promise(requestAnimationFrame);
+    colors.add(colorAt(canvas, x, y));
+  }
+
+  return [...colors].sort();
+}
+
+/** Whether the square of `turns` is seen in both its colors. */
+async function isTurning(canvas: HTMLCanvasElement): Promise<boolean> {
+  const colors = new Set<string>();
+
+  for (const end = performance.now() + 2000; performance.now() < end; ) {
+    await new Promise(requestAnimationFrame);
+    colors.add(colorAt(canvas, 10, 10));
+    if (colors.has('blue') && colors.has('red')) return true;
+  }
+
+  return false;
+}
+
+describe.each([
+  { Player: DotLottie, name: 'DotLottie' },
+  { Player: DotLottieWorker, name: 'DotLottieWorker' },
+])('scripts in $name', ({ Player }) => {
+  const isWorker = Player === DotLottieWorker;
+  let canvas: HTMLCanvasElement;
+  let player: DotLottie | DotLottieWorker;
+
+  const events = { complete: vi.fn(), load: vi.fn(), loadError: vi.fn(), renderError: vi.fn(), scriptError: vi.fn() };
+
+  const load = async (name: string, config: Omit<Config, 'canvas' | 'src'> = {}): Promise<void> => {
+    player = new Player({ canvas, src: file(name), ...config });
+    for (const [type, listener] of Object.entries(events)) {
+      player.addEventListener(type as keyof typeof events, listener);
+    }
+    await vi.waitFor(() => expect(events.load).toHaveBeenCalled(), { timeout: 5000 });
+  };
+
+  beforeEach(() => {
+    canvas = createCanvas();
+    for (const listener of Object.values(events)) listener.mockReset();
+  });
+
+  afterEach(async () => {
+    await player.destroy();
+    canvas.remove();
+  });
+
+  test('runs one without any animation', async () => {
+    await load('alone');
+
+    expect(player.isScriptRunning).toBe(true);
+    expect(player.isLoaded).toBe(true);
+    expect(player.isPlaying).toBe(false);
+    expect(await isTurning(canvas)).toBe(true);
+    await becomes(canvas, 80, 80, NOTHING);
+    expect(events.loadError).not.toHaveBeenCalled();
+    expect(events.scriptError).not.toHaveBeenCalled();
+  });
+
+  test('play, pause, stop and resize do not end one without an animation', async () => {
+    await load('alone');
+
+    for (const act of ['play', 'pause', 'stop', 'resize'] as const) {
+      if (act === 'resize') {
+        canvas.style.width = '120px';
+        canvas.style.height = '120px';
+      }
+      await player[act]();
+      expect(await isTurning(canvas), act).toBe(true);
+    }
+    if (!isWorker) expect(canvas.width).toBe(120 * window.devicePixelRatio);
+  });
+
+  test('runs one over an animation, also after that ends, is paused or was never played', async () => {
+    await load('over', { autoplay: true });
+    await vi.waitFor(() => expect(events.complete).toHaveBeenCalled(), { timeout: 3000 });
+
+    expect(await isTurning(canvas)).toBe(true);
+    await becomes(canvas, 80, 80, 'green');
+
+    await player.play();
+    await player.pause();
+    expect(player.isPaused).toBe(true);
+    expect(await isTurning(canvas)).toBe(true);
+
+    await player.load({ src: file('over') });
+    await vi.waitFor(() => expect(events.load).toHaveBeenCalledTimes(2));
+    expect(player.isPlaying).toBe(false);
+    expect(await isTurning(canvas)).toBe(true);
+  });
+
+  test('runs one beside a state machine, and after that stops', async () => {
+    await load('over');
+    const machine = {
+      initial: 'only',
+      inputs: [],
+      interactions: [],
+      states: [{ animation: '', name: 'only', transitions: [], type: 'PlaybackState' }],
+    };
+
+    expect(await player.stateMachineLoadData(JSON.stringify(machine))).toBe(true);
+    expect(await player.stateMachineStart()).toBe(true);
+    expect(await isTurning(canvas)).toBe(true);
+    expect(await player.stateMachineStop()).toBe(true);
+    expect(await isTurning(canvas)).toBe(true);
+  });
+
+  test('tells of one that fails, and the animation plays on', async () => {
+    await load('fails', { autoplay: true, loop: true });
+    await vi.waitFor(() => expect(events.scriptError).toHaveBeenCalled());
+    await sleep(100);
+
+    expect(events.scriptError).toHaveBeenCalledTimes(1);
+    expect(events.scriptError.mock.calls[0]?.[0].error.message).toMatch(/script failed/u);
+    expect(events.renderError).not.toHaveBeenCalled();
+    expect(player.isScriptRunning).toBe(false);
+    expect(player.isPlaying).toBe(true);
+    expect(await colorsAt(canvas, 10, 10)).toEqual([NOTHING]);
+    await becomes(canvas, 75, 80, 'green');
+  });
+
+  test('tells of one that cannot be started, and still loads the file', async () => {
+    await load('broken');
+    await vi.waitFor(() => expect(events.scriptError).toHaveBeenCalledTimes(1));
+
+    expect(events.loadError).not.toHaveBeenCalled();
+    expect(player.isScriptRunning).toBe(false);
+    expect(player.activeAnimationId).toBe('slides');
+    expect(events.load.mock.invocationCallOrder[0]).toBeLessThan(
+      events.scriptError.mock.invocationCallOrder[0] as number,
+    );
+  });
+
+  test('starts none if told so, until loadScript', async () => {
+    await load('alone', { autoplayScripts: false });
+    expect(player.isScriptRunning).toBe(false);
+    expect(player.manifest?.scripts?.map(({ id }) => id)).toEqual(['turns', 'hears', 'fails', 'broken']);
+    expect(player.manifest?.initial?.script).toBe('turns');
+    expect(await colorsAt(canvas, 10, 10, 60)).toEqual([NOTHING]);
+
+    expect(await player.loadScript('turns')).toBe(true);
+    expect(player.isScriptRunning).toBe(true);
+    expect(await isTurning(canvas)).toBe(true);
+
+    await player.unloadScript();
+    expect(player.isScriptRunning).toBe(false);
+    await sleep(50);
+    expect(await colorsAt(canvas, 10, 10, 60)).toEqual([NOTHING]);
+    expect(events.scriptError).not.toHaveBeenCalled();
+
+    expect(await player.loadScript('missing')).toBe(false);
+    await vi.waitFor(() => expect(events.scriptError).toHaveBeenCalledTimes(1));
+    expect(events.scriptError.mock.calls[0]?.[0].error.message).toMatch(/no script/u);
+  });
+
+  test('ends one as other content is loaded', async () => {
+    await load('alone');
+    await player.load({ src: file('none') });
+    await vi.waitFor(() => expect(events.load).toHaveBeenCalledTimes(2));
+
+    expect(player.isScriptRunning).toBe(false);
+    expect(await colorsAt(canvas, 10, 10, 60)).toEqual([NOTHING]);
+    await becomes(canvas, 60, 80, 'green');
+    expect(canvas.hasAttribute('tabindex')).toBe(false);
+  });
+
+  test('stands still while it is frozen or off screen', async () => {
+    await load('alone');
+    await player.freeze();
+    await sleep(50);
+    expect(player.isFrozen).toBe(true);
+    expect(await colorsAt(canvas, 10, 10)).toHaveLength(1);
+    await player.unfreeze();
+    expect(await isTurning(canvas)).toBe(true);
+
+    canvas.style.top = '-1000px';
+    await vi.waitFor(() => expect(player.isFrozen).toBe(true));
+    await sleep(50);
+    expect(await colorsAt(canvas, 10, 10)).toHaveLength(1);
+    canvas.style.top = '0';
+    await vi.waitFor(() => expect(player.isFrozen).toBe(false));
+    expect(await isTurning(canvas)).toBe(true);
+  });
+
+  test('hears the mouse, the wheel and the keyboard', async () => {
+    await load('hears');
+    const isStage = async (color: string): Promise<void> => becomes(canvas, 5, 95, color);
+
+    await isStage('black');
+
+    await userEvent.hover(canvas, { position: { x: 60, y: 140 } });
+    await becomes(canvas, 30, 70, 'red+green+blue');
+
+    await Promise.all([userEvent.click(canvas, { delay: 300, position: { x: 100, y: 40 } }), isStage('red')]);
+    await isStage('black');
+    await becomes(canvas, 50, 20, 'red+green+blue');
+    expect(document.activeElement).toBe(canvas);
+
+    await userEvent.keyboard('{a>}');
+    await isStage('green');
+    await userEvent.keyboard('{/a}');
+    await isStage('black');
+
+    // It hears no more of a key once it has lost the focus.
+    await userEvent.keyboard('{a>}');
+    await isStage('green');
+    canvas.blur();
+    await isStage('black');
+    await userEvent.keyboard('{/a}');
+
+    // Nor of what is let go while it is frozen, so nothing is held once it goes on.
+    canvas.focus();
+    await userEvent.keyboard('{a>}');
+    await isStage('green');
+    await player.freeze();
+    await userEvent.keyboard('{/a}');
+    await player.unfreeze();
+    await isStage('black');
+
+    canvas.dispatchEvent(new WheelEvent('wheel', { deltaY: 10 }));
+    await isStage('blue');
+  });
+
+  test('leaves the canvas as it was', async () => {
+    const isHandled = (event: Event): boolean => !canvas.dispatchEvent(event);
+    const wheel = (): Event => new WheelEvent('wheel', { cancelable: true, deltaY: 1 });
+    const arrow = (): Event => new KeyboardEvent('keydown', { cancelable: true, code: 'ArrowDown', key: 'ArrowDown' });
+
+    await load('hears');
+    expect(canvas.getAttribute('tabindex')).toBe('-1');
+    expect(canvas.style.touchAction).toBe('');
+    expect(isHandled(wheel())).toBe(false);
+    expect(isHandled(arrow())).toBe(false);
+    // One that no browser made cannot be captured.
+    expect(isHandled(new PointerEvent('pointerdown', { buttons: 1, pointerId: 99 }))).toBe(false);
+
+    canvas.style.touchAction = 'pan-y';
+    await player.load({ captureInput: true, src: file('hears') });
+    await vi.waitFor(() => expect(canvas.style.touchAction).toBe('none'));
+    expect(isHandled(wheel())).toBe(true);
+    expect(isHandled(arrow())).toBe(true);
+    expect(isHandled(new KeyboardEvent('keydown', { cancelable: true, code: 'Tab', key: 'Tab' }))).toBe(false);
+
+    await player.unloadScript();
+    expect(canvas.style.touchAction).toBe('pan-y');
+    expect(canvas.hasAttribute('tabindex')).toBe(false);
+    expect(isHandled(wheel())).toBe(false);
+
+    canvas.tabIndex = 0;
+    await player.loadScript('hears');
+    expect(canvas.getAttribute('tabindex')).toBe('0');
+    await player.destroy();
+    expect(canvas.getAttribute('tabindex')).toBe('0');
+  });
+
+  test.skipIf(isWorker)('goes on, and hears, on another canvas', async () => {
+    await load('hears');
+    const other = createCanvas();
+    other.width = 200;
+    other.height = 200;
+
+    try {
+      canvas.style.top = '300px';
+      await player.setCanvas(other);
+      expect(canvas.hasAttribute('tabindex')).toBe(false);
+      await userEvent.hover(other, { position: { x: 60, y: 140 } });
+      await becomes(other, 30, 70, 'red+green+blue');
+    } finally {
+      await player.destroy();
+      other.remove();
+    }
+  });
+});

@@ -3,6 +3,7 @@ import type { EventListener, EventType, FrameEvent, StateMachineInternalMessage 
 import { EventManager } from '../event-manager';
 import { OffscreenObserver } from '../offscreen-observer';
 import { CanvasResizeObserver } from '../resize-observer';
+import { listenForScriptInput } from '../script-input';
 import type {
   BezierPathSlotValue,
   ColorSlotValue,
@@ -68,6 +69,7 @@ export interface DotLottieInstanceState {
   isPaused: boolean;
   isPlaying: boolean;
   isReady: boolean;
+  isScriptRunning: boolean;
   isStopped: boolean;
   layout: Layout | undefined;
   loop: boolean;
@@ -195,6 +197,7 @@ export class DotLottieWorker {
     layout: undefined,
     marker: '',
     isReady: false,
+    isScriptRunning: false,
     manifest: null,
   };
 
@@ -216,6 +219,10 @@ export class DotLottieWorker {
   private _boundOnPointerEnter: ((event: PointerEvent) => void) | null = null;
 
   private _boundOnPointerLeave: ((event: PointerEvent) => void) | null = null;
+
+  private _captureInput = false;
+
+  private _stopScriptInput: (() => void) | null = null;
 
   private _pendingConfig: Config | null = null;
 
@@ -287,6 +294,7 @@ export class DotLottieWorker {
       | 'onRenderError'
       | 'onReady'
       | 'onLoop'
+      | 'onScriptError'
       | 'onStateMachineStart'
       | 'onStateMachineStop'
       | 'onStateMachineTransition'
@@ -387,6 +395,11 @@ export class DotLottieWorker {
         this._eventManager.dispatch(rpcResponse.result.event);
       }
 
+      if (rpcResponse.method === 'onScriptError' && rpcResponse.result.instanceId === this._id) {
+        await this._updateDotLottieInstanceState();
+        this._eventManager.dispatch(rpcResponse.result.event);
+      }
+
       if (rpcResponse.method === 'onStateMachineStart' && rpcResponse.result.instanceId === this._id) {
         await this._updateDotLottieInstanceState();
         this._setupStateMachineListeners();
@@ -478,6 +491,8 @@ export class DotLottieWorker {
       return;
     }
 
+    this._captureInput = config.captureInput ?? false;
+
     let offscreen: OffscreenCanvas;
 
     if (isHTMLCanvas(this._canvas)) {
@@ -566,6 +581,7 @@ export class DotLottieWorker {
 
     this._created = false;
 
+    this._stopListeningForScript();
     this._cleanupStateMachineListeners();
     this._eventManager.dispatch({ type: 'destroy' });
     this._eventManager.removeAllEventListeners();
@@ -586,6 +602,14 @@ export class DotLottieWorker {
 
   public get isPlaying(): boolean {
     return this._dotLottieInstanceState.isPlaying;
+  }
+
+  /**
+   * Indicates whether a script is running, over the animation or by itself.
+   * It runs until it fails, is unloaded, or other content is loaded, also while the animation is paused.
+   */
+  public get isScriptRunning(): boolean {
+    return this._dotLottieInstanceState.isScriptRunning;
   }
 
   public get isPaused(): boolean {
@@ -892,6 +916,9 @@ export class DotLottieWorker {
       return;
     }
 
+    this._stopListeningForScript();
+    this._captureInput = config.captureInput ?? false;
+
     await this._sendMessage('load', { config: toWorkerConfig(config), instanceId: this._id });
     await this._updateDotLottieInstanceState();
   }
@@ -993,6 +1020,33 @@ export class DotLottieWorker {
     if (!this._created) return;
 
     await this._sendMessage('loadAnimation', { animationId, instanceId: this._id });
+    await this._updateDotLottieInstanceState();
+  }
+
+  /**
+   * Starts a script of the loaded dotLottie file, over the animation or by itself. It replaces the
+   * one that runs. Use this to choose one, or with autoplayScripts set to false.
+   * If it cannot be started a 'scriptError' event says why.
+   * @param scriptId - ID of the script to start (must exist in the manifest)
+   * @returns Promise of whether the script was started
+   */
+  public async loadScript(scriptId: string): Promise<boolean> {
+    if (!this._created) return false;
+
+    const started = await this._sendMessage('loadScript', { instanceId: this._id, scriptId });
+
+    await this._updateDotLottieInstanceState();
+
+    return started;
+  }
+
+  /**
+   * Stops the script that runs, if there is one, and clears what it drew.
+   */
+  public async unloadScript(): Promise<void> {
+    if (!this._created) return;
+
+    await this._sendMessage('unloadScript', { instanceId: this._id });
     await this._updateDotLottieInstanceState();
   }
 
@@ -1121,6 +1175,23 @@ export class DotLottieWorker {
     const result = await this._sendMessage('getDotLottieInstanceState', { instanceId: this._id });
 
     this._dotLottieInstanceState = result.state;
+    this._updateScriptInput();
+  }
+
+  /** Listens to the canvas while a script runs, and only then. */
+  private _updateScriptInput(): void {
+    if (!this._created || !this.isScriptRunning) {
+      this._stopListeningForScript();
+    } else if (IS_BROWSER && isHTMLCanvas(this._canvas)) {
+      this._stopScriptInput ??= listenForScriptInput(this._canvas, this._captureInput, (events) => {
+        this._sendMessage('addScriptInput', { events, instanceId: this._id }).catch(() => {});
+      });
+    }
+  }
+
+  private _stopListeningForScript(): void {
+    this._stopScriptInput?.();
+    this._stopScriptInput = null;
   }
 
   public markers(): Marker[] {

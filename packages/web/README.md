@@ -19,6 +19,7 @@
   * [What is dotLottie?](#what-is-dotlottie)
 * [Documentation](#documentation)
 * [Faster First Frame](#faster-first-frame)
+* [Scripts](#scripts)
 * [Strict Content-Security-Policy](#strict-content-security-policy)
 * [Supported Platforms](#supported-platforms)
   * [Browser Requirements](#browser-requirements)
@@ -72,6 +73,32 @@ import { DotLottie, isWasmSimdSupported } from '@lottiefiles/dotlottie-web';
 
 DotLottie.setWasmUrl(isWasmSimdSupported() ? '/dotlottie-player.simd.wasm' : '/dotlottie-player.wasm');
 ```
+
+## Scripts
+
+> Scripts are new, and what they can do may still change.
+
+A dotLottie file can hold scripts: small WebAssembly programs that draw over the animation, or by themselves, and that hear the mouse, touches and the keyboard. They cannot reach the page or the network. The one that the file names as its initial script starts once the file is loaded:
+
+```js
+const player = new DotLottie({
+  canvas: document.querySelector('canvas'),
+  src: 'game.lottie',
+  autoplayScripts: true, // The default. With false, no script starts by itself.
+  captureInput: false, // The default. With true, touches, the wheel and the arrow keys don't also scroll the page.
+});
+
+player.addEventListener('scriptError', ({ error }) => console.error(error));
+
+player.loadScript('game'); // Starts another one from the file, by its id.
+player.isScriptRunning; // true
+player.unloadScript();
+```
+
+* `play()`, `pause()` and `stop()` are for the animation. A script goes on until it is unloaded, fails, or other content is loaded. `freeze()` halts both, and so does scrolling the canvas out of view.
+* If a script fails, it is stopped and the animation plays on.
+* A script hears the keyboard once the canvas has the focus, which a click gives it. To let the Tab key reach it as well, set `tabindex="0"` on the canvas.
+* With `DotLottieWorker`, `loadScript()` and `unloadScript()` return promises.
 
 ## Strict Content-Security-Policy
 

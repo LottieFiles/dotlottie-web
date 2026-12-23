@@ -116,6 +116,11 @@ export interface Config {
    */
   autoplay?: boolean;
   /**
+   * Start the script that a dotLottie file names as its initial one once the file is loaded.
+   * Defaults to true. Set to false to start one yourself with loadScript(), or none.
+   */
+  autoplayScripts?: boolean;
+  /**
    * Background color as a CSS color string (e.g., '#FFFFFF' or 'transparent').
    * Applied to the canvas element or as a fill behind the animation.
    */
@@ -125,6 +130,11 @@ export interface Config {
    * Can be HTMLCanvasElement, OffscreenCanvas, or custom RenderSurface with dimensions.
    */
   canvas?: HTMLCanvasElement | OffscreenCanvas | RenderSurface;
+  /**
+   * Keep touches, the wheel and the arrow keys from also scrolling or zooming the page while a script runs.
+   * Defaults to false. A script hears of them either way.
+   */
+  captureInput?: boolean;
   /**
    * Animation data to load directly.
    * Use this to load from a string, ArrayBuffer, or parsed JSON instead of fetching from src.
@@ -269,6 +279,17 @@ export interface Manifest {
   }>;
   /** Tool or application that created this dotLottie file */
   generator?: string;
+  /** What starts once the file is loaded */
+  initial?: {
+    /** ID of the animation to load */
+    animation?: string;
+    /** ID of the script to start, over the animation or by itself */
+    script?: string;
+    /** ID of the state machine to start */
+    stateMachine?: string;
+  };
+  /** List of available scripts */
+  scripts?: Array<{ height?: number; id: string; name?: string; width?: number }>;
   /** List of available state machines for interactive behavior */
   stateMachines?: Array<{ id: string }>;
   /** List of available themes that can modify animation appearance */

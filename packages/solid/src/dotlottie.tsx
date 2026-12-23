@@ -24,6 +24,8 @@ export const DotLottieSolid = (props: DotLottieSolidProps): JSX.Element => {
     'segment',
     'themeId',
     'autoplay',
+    'autoplayScripts',
+    'captureInput',
     'themeData',
     'playOnHover',
     'animationId',

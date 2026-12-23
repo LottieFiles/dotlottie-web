@@ -16,6 +16,7 @@ export type EventType =
   | 'unfreeze'
   | 'render'
   | 'ready'
+  | 'scriptError'
   | 'stateMachineStart'
   | 'stateMachineStop'
   | 'stateMachineTransition'
@@ -135,6 +136,14 @@ export interface ReadyEvent extends BaseEvent {
   type: 'ready';
 }
 
+/**
+ * Event fired when a script could not be started, or was stopped as it failed or did not return.
+ */
+export interface ScriptErrorEvent extends BaseEvent {
+  error: Error;
+  type: 'scriptError';
+}
+
 export interface StateMachineStartEvent extends BaseEvent {
   type: 'stateMachineStart';
 }
@@ -218,6 +227,7 @@ export type Event =
   | UnfreezeEvent
   | RenderEvent
   | ReadyEvent
+  | ScriptErrorEvent
   | StateMachineStartEvent
   | StateMachineStopEvent
   | StateMachineTransitionEvent
