@@ -110,6 +110,26 @@ describe.each([
     expect(events.scriptError).not.toHaveBeenCalled();
   });
 
+  test('draws one in its place from the first frame on, also as a frozen canvas is resized', async () => {
+    const seen: string[] = [];
+
+    player = new Player({ canvas, src: file('hears') });
+    player.addEventListener('load', () => seen.push(colorAt(canvas, 95, 95)));
+    await vi.waitFor(() => expect(seen).toHaveLength(1), { timeout: 5000 });
+    // What a worker draws is on the page a little later.
+    if (!isWorker) expect(seen).toEqual(['black']);
+    await becomes(canvas, 95, 95, 'black');
+
+    await player.freeze();
+    await sleep(50);
+    canvas.style.width = '320px';
+    canvas.style.height = '320px';
+    await player.resize();
+    await sleep(50);
+    expect(player.isFrozen).toBe(true);
+    expect(colorAt(canvas, 95, 95)).toBe('black');
+  });
+
   test('play, pause, stop and resize do not end one without an animation', async () => {
     await load('alone');
 
@@ -172,6 +192,29 @@ describe.each([
     await becomes(canvas, 75, 80, 'green');
   });
 
+  test('clears one that fails without an animation, and draws no more', async () => {
+    await load('alone');
+    await player.loadScript('fails');
+    await vi.waitFor(() => expect(events.scriptError).toHaveBeenCalledTimes(1));
+    await becomes(canvas, 10, 10, NOTHING);
+    expect(player.isLoaded).toBe(false);
+
+    const onRender = vi.fn();
+
+    player.addEventListener('render', onRender);
+    await sleep(100);
+    expect(onRender).not.toHaveBeenCalled();
+  });
+
+  test('goes on as another animation of the file is loaded', async () => {
+    await load('over');
+    await player.loadAnimation('again');
+    await vi.waitFor(() => expect(player.activeAnimationId).toBe('again'));
+
+    expect(player.isScriptRunning).toBe(true);
+    expect(await isTurning(canvas)).toBe(true);
+  });
+
   test('tells of one that cannot be started, and still loads the file', async () => {
     await load('broken');
     await vi.waitFor(() => expect(events.scriptError).toHaveBeenCalledTimes(1));
@@ -194,6 +237,13 @@ describe.each([
     expect(await player.loadScript('turns')).toBe(true);
     expect(player.isScriptRunning).toBe(true);
     expect(await isTurning(canvas)).toBe(true);
+
+    // Also ends the one that runs.
+    expect(await player.loadScript('missing')).toBe(false);
+    expect(player.isScriptRunning).toBe(false);
+    await vi.waitFor(() => expect(events.scriptError).toHaveBeenCalledTimes(1));
+    events.scriptError.mockClear();
+    expect(await player.loadScript('turns')).toBe(true);
 
     await player.unloadScript();
     expect(player.isScriptRunning).toBe(false);
@@ -302,8 +352,36 @@ describe.each([
     canvas.tabIndex = 0;
     await player.loadScript('hears');
     expect(canvas.getAttribute('tabindex')).toBe('0');
-    await player.destroy();
+    await player.unloadScript();
     expect(canvas.getAttribute('tabindex')).toBe('0');
+
+    canvas.removeAttribute('tabindex');
+    await player.loadScript('hears');
+    expect(canvas.style.touchAction).toBe('none');
+    expect(isHandled(wheel())).toBe(true);
+    await player.destroy();
+    expect(canvas.style.touchAction).toBe('pan-y');
+    expect(canvas.hasAttribute('tabindex')).toBe(false);
+    expect(isHandled(wheel())).toBe(false);
+  });
+
+  test('tells a script nothing that was meant for the one before', async () => {
+    const press = (): boolean => canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyA', key: 'a' }));
+
+    await load('hears');
+    press();
+    const loading = player.load({ src: file('hears') });
+    press();
+    await loading;
+    press();
+    await vi.waitFor(() => expect(events.load).toHaveBeenCalledTimes(2));
+    await becomes(canvas, 5, 95, 'black');
+    expect(await colorsAt(canvas, 5, 95)).toEqual(['black']);
+
+    press();
+    await player.loadScript('hears');
+    await becomes(canvas, 5, 95, 'black');
+    expect(await colorsAt(canvas, 5, 95)).toEqual(['black']);
   });
 
   test.skipIf(isWorker)('goes on, and hears, on another canvas', async () => {

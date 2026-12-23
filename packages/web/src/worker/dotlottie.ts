@@ -1026,7 +1026,7 @@ export class DotLottieWorker {
   /**
    * Starts a script of the loaded dotLottie file, over the animation or by itself. It replaces the
    * one that runs. Use this to choose one, or with autoplayScripts set to false.
-   * If it cannot be started a 'scriptError' event says why.
+   * If it cannot be started a 'scriptError' event says why, and then none runs.
    * @param scriptId - ID of the script to start (must exist in the manifest)
    * @returns Promise of whether the script was started
    */
@@ -1543,10 +1543,10 @@ export class DotLottieWorker {
 
   /**
    * @experimental
-   * Override the current state of the state machine
+   * @deprecated The engine no longer supports this. It does nothing and returns false.
    * @param state - The state to override to
    * @param immediate - Whether to immediately transition to the state
-   * @returns true if the state override was successful
+   * @returns Promise of false
    */
   public async stateMachineOverrideState(state: string, immediate: boolean = false): Promise<boolean> {
     if (!this._created) return false;

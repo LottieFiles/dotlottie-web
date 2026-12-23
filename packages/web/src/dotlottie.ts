@@ -686,6 +686,8 @@ export class DotLottie {
 
       this._draw();
 
+      // What came while this was loaded was for the script before.
+      this._scriptInput = [];
       this._reportScriptError();
       this._updateScriptInput();
 
@@ -1795,7 +1797,7 @@ export class DotLottie {
   /**
    * Starts a script of the loaded dotLottie file, over the animation or by itself. It replaces the
    * one that runs. Use this to choose one, or with autoplayScripts set to false.
-   * If it cannot be started a 'scriptError' event says why.
+   * If it cannot be started a 'scriptError' event says why, and then none runs.
    * @param scriptId - ID of the script to start (must exist in the manifest)
    * @returns True if the script was started, false otherwise
    */
@@ -1804,6 +1806,8 @@ export class DotLottie {
 
     this._syncCanvasSize();
     this._setupTarget(this._canvas.width, this._canvas.height);
+
+    this._scriptInput = [];
 
     try {
       this._dotLottieCore.load_script(scriptId);

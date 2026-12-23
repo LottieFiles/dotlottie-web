@@ -14,10 +14,11 @@ for name in turns hears fails; do
 done
 echo 'no script' > "$work/w/broken.wasm"
 cp slides.json "$work/a/"
+cp slides.json "$work/a/again.json"
 
 pack() {
   size='"width":100,"height":100'
-  printf '{"version":"2","animations":[{"id":"slides"}],"scripts":[%s],"initial":{%s}}' \
+  printf '{"version":"2","animations":[{"id":"slides"},{"id":"again"}],"scripts":[%s],"initial":{%s}}' \
     "{\"id\":\"turns\",$size},{\"id\":\"hears\",$size},{\"id\":\"fails\",$size},{\"id\":\"broken\",$size}" \
     "$2" > "$work/manifest.json"
   rm -f "$1.lottie"
