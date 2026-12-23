@@ -78,7 +78,7 @@ DotLottie.setWasmUrl(isWasmSimdSupported() ? '/dotlottie-player.simd.wasm' : '/d
 
 > Scripts are new, and what they can do may still change.
 
-A dotLottie file can hold scripts: small WebAssembly programs that draw over the animation, or by themselves, and that hear the mouse, touches and the keyboard. They cannot reach the page or the network. The one that the file names as its initial script starts once the file is loaded:
+A dotLottie file can hold scripts: small WebAssembly programs that draw over the animation, or by themselves, that hear the mouse, touches and the keyboard, and that play sounds. They cannot reach the page or the network. The one that the file names as its initial script starts once the file is loaded:
 
 ```js
 const player = new DotLottie({
@@ -98,6 +98,7 @@ player.unloadScript();
 * `play()`, `pause()` and `stop()` are for the animation. A script goes on until it is unloaded, fails, or other content is loaded. `freeze()` halts both, and so does scrolling the canvas out of view.
 * If a script fails, it is stopped and the animation plays on.
 * A script hears the keyboard once the canvas has the focus, which a click gives it. To let the Tab key reach it as well, set `tabindex="0"` on the canvas.
+* Browsers let a page make no sound before somebody clicks, taps or presses a key on it. What a script plays is heard from then on, from where it is by then. `setVolume()` is for scripts too.
 * With `DotLottieWorker`, `loadScript()` and `unloadScript()` return promises.
 
 ## Strict Content-Security-Policy

@@ -3,6 +3,7 @@ import type { EventListener, EventType, FrameEvent, StateMachineInternalMessage 
 import { EventManager } from '../event-manager';
 import { OffscreenObserver } from '../offscreen-observer';
 import { CanvasResizeObserver } from '../resize-observer';
+import { type ScriptAudioCall, ScriptAudioPlayer } from '../script-audio';
 import { listenForScriptInput } from '../script-input';
 import type {
   BezierPathSlotValue,
@@ -224,6 +225,8 @@ export class DotLottieWorker {
 
   private _stopScriptInput: (() => void) | null = null;
 
+  private _scriptAudio: ScriptAudioPlayer | null = null;
+
   private _pendingConfig: Config | null = null;
 
   /**
@@ -278,6 +281,14 @@ export class DotLottieWorker {
 
   private async _handleWorkerEvent(event: MessageEvent): Promise<void> {
     if (this._retired) return;
+
+    const audio = event.data as RpcResponse<'onScriptAudio'>;
+
+    if (audio.method === 'onScriptAudio') {
+      if (audio.result.instanceId === this._id) this._playScriptAudio(audio.result.call);
+
+      return;
+    }
 
     const rpcResponse: RpcResponse<
       | 'onComplete'
@@ -582,6 +593,7 @@ export class DotLottieWorker {
     this._created = false;
 
     this._stopListeningForScript();
+    this._scriptAudio?.end();
     this._cleanupStateMachineListeners();
     this._eventManager.dispatch({ type: 'destroy' });
     this._eventManager.removeAllEventListeners();
@@ -1186,6 +1198,19 @@ export class DotLottieWorker {
       this._stopScriptInput ??= listenForScriptInput(this._canvas, this._captureInput, (events) => {
         this._sendMessage('addScriptInput', { events, instanceId: this._id }).catch(() => {});
       });
+    }
+  }
+
+  /** The worker cannot make a sound, so what the script plays there is played here. */
+  private _playScriptAudio([name, ...args]: ScriptAudioCall): void {
+    if (typeof AudioContext === 'undefined') return;
+
+    this._scriptAudio ??= new ScriptAudioPlayer();
+
+    const call = this._scriptAudio[name] as (...given: typeof args) => boolean | undefined;
+
+    if (call.apply(this._scriptAudio, args)) {
+      this._sendMessage('repeatScriptAudio', { instanceId: this._id }).catch(() => {});
     }
   }
 

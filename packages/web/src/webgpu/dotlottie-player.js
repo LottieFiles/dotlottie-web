@@ -752,6 +752,14 @@ export class DotLottiePlayerWasm {
         return ret !== 0;
     }
     /**
+     * Has the scripts that are started from now on play their sounds by `audio`. Without it
+     * they are not heard.
+     * @param {ScriptAudio | null} [audio]
+     */
+    set_script_audio(audio) {
+        wasm.dotlottieplayerwasm_set_script_audio(this.__wbg_ptr, isLikeNone(audio) ? 0 : addToExternrefTable0(audio));
+    }
+    /**
      * @param {number} start
      * @param {number} end
      * @returns {boolean}
@@ -1382,6 +1390,14 @@ function __wbg_get_imports() {
         __wbg__wbg_cb_unref_09736879a3f67559: function(arg0) {
             arg0._wbg_cb_unref();
         },
+        __wbg_addFile_f4865ded0a195825: function() { return handleError(function (arg0, arg1, arg2, arg3) {
+            var v0 = getArrayU8FromWasm0(arg2, arg3).slice();
+            wasm.__wbindgen_free_command_export(arg2, arg3 * 1, 1);
+            arg0.addFile(arg1 >>> 0, v0);
+        }, arguments); },
+        __wbg_addSamples_8658ae8861462855: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4, arg5) {
+            arg0.addSamples(arg1 >>> 0, getArrayF32FromWasm0(arg2, arg3), arg4 >>> 0, arg5 !== 0);
+        }, arguments); },
         __wbg_add_1927681aea05b9ca: function() { return handleError(function (arg0, arg1, arg2) {
             const ret = Atomics.add(arg0, arg1 >>> 0, arg2);
             return ret;
@@ -1503,6 +1519,9 @@ function __wbg_get_imports() {
         __wbg_end_97e3f02d23c27bfe: function(arg0) {
             arg0.end();
         },
+        __wbg_end_f51436a119a00fef: function() { return handleError(function (arg0) {
+            arg0.end();
+        }, arguments); },
         __wbg_error_757e9472f8410341: function(arg0, arg1) {
             let deferred0_0;
             let deferred0_1;
@@ -1695,6 +1714,10 @@ function __wbg_get_imports() {
             const ret = arg0.play();
             return ret;
         }, arguments); },
+        __wbg_play_484e0c1850a5472f: function() { return handleError(function (arg0, arg1, arg2) {
+            const ret = arg0.play(getArrayU32FromWasm0(arg1, arg2));
+            return ret;
+        }, arguments); },
         __wbg_postMessage_18b22eade4ab3c10: function() { return handleError(function (arg0, arg1) {
             arg0.postMessage(arg1);
         }, arguments); },
@@ -1709,6 +1732,9 @@ function __wbg_get_imports() {
             const ret = arg0.queue;
             return ret;
         },
+        __wbg_remove_0afd156405443f31: function() { return handleError(function (arg0, arg1) {
+            arg0.remove(arg1 >>> 0);
+        }, arguments); },
         __wbg_revokeObjectURL_52940372bc4245cf: function() { return handleError(function (arg0, arg1) {
             URL.revokeObjectURL(getStringFromWasm0(arg0, arg1));
         }, arguments); },
@@ -1742,6 +1768,9 @@ function __wbg_get_imports() {
         __wbg_setVertexBuffer_8725a1794d29a323: function(arg0, arg1, arg2, arg3, arg4) {
             arg0.setVertexBuffer(arg1 >>> 0, arg2, arg3, arg4);
         },
+        __wbg_setVolume_78ea9b271e4af4bc: function() { return handleError(function (arg0, arg1) {
+            arg0.setVolume(arg1);
+        }, arguments); },
         __wbg_set_2793479888329cb6: function() { return handleError(function (arg0, arg1, arg2) {
             const ret = Reflect.set(arg0, arg1, arg2);
             return ret;
@@ -2321,7 +2350,7 @@ function __wbg_get_imports() {
             arg0.writeTexture(arg1, getArrayU8FromWasm0(arg2, arg3), arg4, arg5);
         }, arguments); },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [], shim_idx: 7, ret: I32, inner_ret: Some(I32) }, mutable: false }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [], shim_idx: 9, ret: I32, inner_ret: Some(I32) }, mutable: false }) -> Externref`.
             const ret = makeClosure(arg0, arg1, wasm_bindgen_628bda27c0055e4f___convert__closures_____invoke___i32__true_);
             return ret;
         },
@@ -2501,6 +2530,11 @@ function debugString(val) {
         // Per MDN: 'This list of values is exhaustive.'
         // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Operators/typeof#description
     }
+}
+
+function getArrayF32FromWasm0(ptr, len) {
+    ptr = ptr >>> 0;
+    return getFloat32ArrayMemory0().subarray(ptr / 4, ptr / 4 + len);
 }
 
 function getArrayJsValueViewFromWasm0(ptr, len) {

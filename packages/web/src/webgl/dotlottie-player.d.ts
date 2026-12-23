@@ -1,6 +1,24 @@
 /* tslint:disable */
 /* eslint-disable */
 
+/** What plays the sounds of scripts, each of which has a number. */
+export interface ScriptAudio {
+  /** An MP3 or a WAV. */
+  addFile(sound: number, data: Uint8Array): void;
+  /** Samples from -1 to 1: left, right, left if stereo. They are the player's memory. */
+  addSamples(sound: number, samples: Float32Array, rate: number, stereo: boolean): void;
+  remove(sound: number): void;
+  /**
+   * Called in each frame of the script while anything plays. There are 11 words for each
+   * playback of which something is new, and they are the player's memory. `true` has the
+   * next call say all of what plays.
+   */
+  play(records: Uint32Array): boolean;
+  setVolume(volume: number): void;
+  /** The script is gone, and all of its sounds. */
+  end(): void;
+}
+
 export class DotLottiePlayerWasm {
   free(): void;
   [Symbol.dispose](): void;
@@ -229,6 +247,11 @@ export class DotLottiePlayerWasm {
   set_position_slot(id: string, x: number, y: number): boolean;
   set_quality(quality: number): boolean;
   set_scalar_slot(id: string, value: number): boolean;
+  /**
+   * Has the scripts that are started from now on play their sounds by `audio`. Without it
+   * they are not heard.
+   */
+  set_script_audio(audio?: ScriptAudio | null): void;
   set_segment(start: number, end: number): boolean;
   /**
    * Set a single slot by ID from a JSON value string.
@@ -506,6 +529,7 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_set_position_slot: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly dotlottieplayerwasm_set_quality: (a: number, b: number) => number;
   readonly dotlottieplayerwasm_set_scalar_slot: (a: number, b: number, c: number, d: number) => number;
+  readonly dotlottieplayerwasm_set_script_audio: (a: number, b: number) => void;
   readonly dotlottieplayerwasm_set_segment: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_set_slot_str: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly dotlottieplayerwasm_set_slots_str: (a: number, b: number, c: number) => number;

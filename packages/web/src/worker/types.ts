@@ -27,6 +27,7 @@ import type {
   StopEvent,
   UnfreezeEvent,
 } from '../event-manager';
+import type { ScriptAudioCall } from '../script-audio';
 import type { ScriptInputEvent } from '../script-input';
 import type {
   BezierPathSlotValue,
@@ -88,6 +89,9 @@ export interface MethodParamsMap {
     instanceId: string;
   };
   play: {
+    instanceId: string;
+  };
+  repeatScriptAudio: {
     instanceId: string;
   };
   registerFont: {
@@ -437,6 +441,10 @@ export interface MethodResultMap {
     event: RenderErrorEvent;
     instanceId: string;
   };
+  onScriptAudio: {
+    call: ScriptAudioCall;
+    instanceId: string;
+  };
   onScriptError: {
     event: ScriptErrorEvent;
     instanceId: string;
@@ -526,6 +534,7 @@ export interface MethodResultMap {
   setMode: undefined;
   setRenderConfig: undefined;
   setSegment: undefined;
+  repeatScriptAudio: undefined;
   resetSegment: undefined;
   setSpeed: undefined;
   setVolume: undefined;

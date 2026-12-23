@@ -32,10 +32,13 @@ import type {
   UnfreezeEvent,
 } from '../event-manager';
 
+import { ScriptAudioSender } from '../script-audio';
+
 import type { DotLottieInstanceState } from './dotlottie';
 import type { MethodParamsMap, MethodResultMap, RpcRequest, RpcResponse } from './types';
 
 const instancesMap = new Map<string, DotLottie>();
+const audioMap = new Map<string, ScriptAudioSender>();
 
 const eventHandlerMap: Record<EventType, (instanceId: string) => (event: Event) => void> = {
   ready: (instanceId: string) => (event) => {
@@ -828,6 +831,19 @@ const commands: {
 
     instancesMap.set(instanceId, instance);
 
+    const audio = new ScriptAudioSender((call, transfer) => {
+      const response: RpcResponse<'onScriptAudio'> = {
+        id: '',
+        method: 'onScriptAudio',
+        result: { call, instanceId },
+      };
+
+      self.postMessage(response, { transfer });
+    });
+
+    audioMap.set(instanceId, audio);
+    instance.setScriptAudio(audio);
+
     const events: EventType[] = [
       'complete',
       'frame',
@@ -876,6 +892,7 @@ const commands: {
     instance.destroy();
 
     instancesMap.delete(instanceId);
+    audioMap.delete(instanceId);
   },
   freeze: (request) => {
     const instanceId = request.params.instanceId;
@@ -938,6 +955,9 @@ const commands: {
   addScriptInput: (request) => {
     // What was sent as the instance was destroyed is of no use.
     instancesMap.get(request.params.instanceId)?.addScriptInput(request.params.events);
+  },
+  repeatScriptAudio: (request) => {
+    audioMap.get(request.params.instanceId)?.repeat();
   },
   setTheme: (request) => {
     const instanceId = request.params.instanceId;

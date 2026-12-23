@@ -11,6 +11,7 @@ import type { EventListener, EventType } from './event-manager';
 import { EventManager } from './event-manager';
 import { OffscreenObserver } from './offscreen-observer';
 import { CanvasResizeObserver } from './resize-observer';
+import { type ScriptAudio, ScriptAudioPlayer } from './script-audio';
 import { listenForScriptInput, releasedScriptInput, type ScriptInputEvent, scriptInputAge } from './script-input';
 import type {
   AssetResolver,
@@ -209,6 +210,9 @@ export class DotLottie {
 
   private _stopScriptInput: (() => void) | null = null;
 
+  // A worker has none of its own.
+  private _scriptAudio: ScriptAudio | null = typeof AudioContext === 'undefined' ? null : new ScriptAudioPlayer();
+
   /**
    * Creates a new DotLottie player instance for rendering Lottie animations.
    * Initializes the WASM module, event system, and loads animation if src or data is provided in config.
@@ -268,6 +272,7 @@ export class DotLottie {
         );
         this._applyAssetResolver(config.assetResolver ?? null);
         this._dotLottieCore.set_autoplay_scripts(config.autoplayScripts ?? true);
+        this._dotLottieCore.set_script_audio(this._scriptAudio);
         this._captureInput = config.captureInput ?? false;
 
         this._stateMachineId = config.stateMachineId ?? '';
@@ -1872,6 +1877,16 @@ export class DotLottie {
    */
   public addScriptInput(events: ScriptInputEvent[]): void {
     if (this.isScriptRunning && !this._isFrozen) this._scriptInput.push(...events);
+  }
+
+  /**
+   * @internal
+   * Has the scripts that start from now on play their sounds by that. For DotLottieWorker, whose
+   * worker cannot make a sound.
+   */
+  public setScriptAudio(audio: ScriptAudio): void {
+    this._scriptAudio = audio;
+    this._dotLottieCore?.set_script_audio(audio);
   }
 
   private _sendScriptInput(core: DotLottiePlayerWasm): void {

@@ -127,6 +127,7 @@ export const dotlottieplayerwasm_set_mode: (a: number, b: number) => void;
 export const dotlottieplayerwasm_set_position_slot: (a: number, b: number, c: number, d: number, e: number) => number;
 export const dotlottieplayerwasm_set_quality: (a: number, b: number) => number;
 export const dotlottieplayerwasm_set_scalar_slot: (a: number, b: number, c: number, d: number) => number;
+export const dotlottieplayerwasm_set_script_audio: (a: number, b: number) => void;
 export const dotlottieplayerwasm_set_segment: (a: number, b: number, c: number) => number;
 export const dotlottieplayerwasm_set_slot_str: (a: number, b: number, c: number, d: number, e: number) => number;
 export const dotlottieplayerwasm_set_slots_str: (a: number, b: number, c: number) => number;
