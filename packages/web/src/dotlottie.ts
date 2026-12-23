@@ -2403,13 +2403,15 @@ export class DotLottie {
 
   /**
    * @experimental
-   * Override the current state of the state machine
-   * @param state - The state to override to
-   * @param immediate - Whether to immediately transition to the state
-   * @returns true if the state override was successful
+   * @deprecated The engine no longer supports this. It does nothing and returns false.
+   * @param _state - The state to override to
+   * @param _immediate - Whether to immediately transition to the state
+   * @returns false
    */
-  public stateMachineOverrideState(state: string, immediate: boolean = false): boolean {
-    return this._dotLottieCore?.sm_override_current_state(state, immediate) ?? false;
+  public stateMachineOverrideState(_state: string, _immediate: boolean = false): boolean {
+    console.warn('[dotlottie-web] stateMachineOverrideState() is no longer supported by the engine and does nothing.');
+
+    return false;
   }
 
   /**

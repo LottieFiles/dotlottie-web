@@ -14,6 +14,7 @@ export class DotLottiePlayerWasm {
    */
   audio_volume(): number;
   autoplay(): boolean;
+  autoplay_scripts(): boolean;
   background_a(): number;
   background_b(): number;
   background_g(): number;
@@ -56,6 +57,11 @@ export class DotLottiePlayerWasm {
   get_transform(): Float32Array;
   height(): number;
   is_complete(): boolean;
+  /**
+   * Whether there is a script, which draws in each `tick` also when no animation plays: go
+   * on calling that while there is.
+   */
+  is_script_running(): boolean;
   layout_align_x(): number;
   layout_align_y(): number;
   layout_fit(): string;
@@ -72,12 +78,29 @@ export class DotLottiePlayerWasm {
    */
   load_animation_from_id(id: string): boolean;
   /**
-   * Load a .lottie archive from raw bytes.
+   * Load a .lottie archive from raw bytes, and what its manifest says starts with it:
+   * an animation, a script over it, or a script alone. That a script failed is not an
+   * error here, see `script_error`.
    *
    * `setup_target` must have been called first.
    */
   load_dotlottie_data(data: Uint8Array | number[]): boolean;
   load_font(name: string, data: Uint8Array | number[]): boolean;
+  /**
+   * Starts a script of the .lottie that is loaded, by its id, which runs until other
+   * content is loaded. Throws when there is none, or when it cannot be run.
+   *
+   * `setup_target` must have been called first.
+   */
+  load_script(id: string): void;
+  /**
+   * Loads a script, a WebAssembly module built against `script.wit`, and runs
+   * its `init`. What it composes is drawn over the animation, if there is one,
+   * on a stage of `width` by `height`. Throws when it cannot be run.
+   *
+   * `setup_target` must have been called first.
+   */
+  load_script_data(data: Uint8Array | number[], width: number, height: number): void;
   loop_animation(): boolean;
   loop_count(): number;
   /**
@@ -116,6 +139,38 @@ export class DotLottiePlayerWasm {
    */
   reset_slots(): boolean;
   reset_theme(): boolean;
+  /**
+   * Why the last script was not loaded, or was stopped. The animation plays on.
+   */
+  script_error(): string | undefined;
+  /**
+   * Hands the script something that happened, for its next `update`, which is in the
+   * next `tick`. Without a script that asks for input this does nothing. `false` if
+   * it is of no kind there is, or if one of its numbers is not finite.
+   *
+   * - `kind`: 1 pointermove, 2 pointerdown, 3 pointerup, 4 pointerleave,
+   *   5 pointercancel, 6 wheel, 7 keydown, 8 keyup, 9 text, 10 blur
+   * - `modifiers`, as bits: 1 shift, 2 control, 4 alt, 8 meta, 16 the key repeats
+   * - `pointer`: 0 for the mouse, or any other number for a finger that is down
+   * - `code`: `event.button`, the key's number on the USB keyboard page, or the
+   *   character's code point
+   * - `x`, `y`, `dx`, `dy`: where, and how far it moved or scrolled, in pixels of the
+   *   canvas, which are `devicePixelRatio` to one of the page
+   * - `pressure`: 0 to 1
+   * - `age`: how many seconds before the next `tick` it happened, or 0
+   */
+  script_input(
+    kind: number,
+    modifiers: number,
+    pointer: number,
+    code: number,
+    x: number,
+    y: number,
+    dx: number,
+    dy: number,
+    pressure: number,
+    age: number,
+  ): boolean;
   segment_end(): number;
   segment_start(): number;
   /**
@@ -130,6 +185,11 @@ export class DotLottiePlayerWasm {
    */
   set_audio_volume(volume: number): void;
   set_autoplay(v: boolean): void;
+  /**
+   * Whether a .lottie that is loaded from now on starts the script that its manifest
+   * says starts with it, which it does unless told not to.
+   */
+  set_autoplay_scripts(v: boolean): void;
   /**
    * Set background colour. Pass `(0, 0, 0, 0)` to clear.
    */
@@ -218,10 +278,6 @@ export class DotLottiePlayerWasm {
   sm_get_numeric_input(key: string): number | undefined;
   sm_get_string_input(key: string): string | undefined;
   /**
-   * Override the current state.
-   */
-  sm_override_current_state(state: string, immediate: boolean): boolean;
-  /**
    * Poll the next state machine event.  Returns `null` if the queue is empty,
    * otherwise a JS object with a `type` field and optional payload.
    */
@@ -288,6 +344,10 @@ export class DotLottiePlayerWasm {
   tick(dt: number): boolean;
   total_frames(): number;
   static unload_font(name: string): boolean;
+  /**
+   * Stops the script, if there is one, and clears what it drew.
+   */
+  unload_script(): void;
   use_frame_interpolation(): boolean;
   width(): number;
 }
@@ -339,10 +399,12 @@ export interface InitOutput {
   readonly atanh: (a: number) => number;
   readonly atanhf: (a: number) => number;
   readonly bsearch: (a: number, b: number, c: number, d: number, e: number) => number;
+  readonly dotlottie_script_flush: () => number;
   readonly dotlottieplayerwasm_animation_id: (a: number) => [number, number];
   readonly dotlottieplayerwasm_animation_size: (a: number) => any;
   readonly dotlottieplayerwasm_audio_volume: (a: number) => number;
   readonly dotlottieplayerwasm_autoplay: (a: number) => number;
+  readonly dotlottieplayerwasm_autoplay_scripts: (a: number) => number;
   readonly dotlottieplayerwasm_background_a: (a: number) => number;
   readonly dotlottieplayerwasm_background_b: (a: number) => number;
   readonly dotlottieplayerwasm_background_g: (a: number) => number;
@@ -364,6 +426,7 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_get_transform: (a: number) => any;
   readonly dotlottieplayerwasm_height: (a: number) => number;
   readonly dotlottieplayerwasm_is_complete: (a: number) => number;
+  readonly dotlottieplayerwasm_is_script_running: (a: number) => number;
   readonly dotlottieplayerwasm_layout_align_x: (a: number) => number;
   readonly dotlottieplayerwasm_layout_align_y: (a: number) => number;
   readonly dotlottieplayerwasm_layout_fit: (a: number) => [number, number];
@@ -371,6 +434,14 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_load_animation_from_id: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_load_dotlottie_data: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_load_font: (a: number, b: number, c: number, d: number, e: number) => number;
+  readonly dotlottieplayerwasm_load_script: (a: number, b: number, c: number) => [number, number];
+  readonly dotlottieplayerwasm_load_script_data: (
+    a: number,
+    b: number,
+    c: number,
+    d: number,
+    e: number,
+  ) => [number, number];
   readonly dotlottieplayerwasm_loop_animation: (a: number) => number;
   readonly dotlottieplayerwasm_loop_count: (a: number) => number;
   readonly dotlottieplayerwasm_manifest_string: (a: number) => [number, number];
@@ -386,11 +457,26 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_reset_slot: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_reset_slots: (a: number) => number;
   readonly dotlottieplayerwasm_reset_theme: (a: number) => number;
+  readonly dotlottieplayerwasm_script_error: (a: number) => [number, number];
+  readonly dotlottieplayerwasm_script_input: (
+    a: number,
+    b: number,
+    c: number,
+    d: number,
+    e: number,
+    f: number,
+    g: number,
+    h: number,
+    i: number,
+    j: number,
+    k: number,
+  ) => number;
   readonly dotlottieplayerwasm_segment_end: (a: number) => number;
   readonly dotlottieplayerwasm_segment_start: (a: number) => number;
   readonly dotlottieplayerwasm_set_asset_resolver: (a: number, b: number) => void;
   readonly dotlottieplayerwasm_set_audio_volume: (a: number, b: number) => void;
   readonly dotlottieplayerwasm_set_autoplay: (a: number, b: number) => void;
+  readonly dotlottieplayerwasm_set_autoplay_scripts: (a: number, b: number) => void;
   readonly dotlottieplayerwasm_set_background: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly dotlottieplayerwasm_set_bezier_path_slot: (
     a: number,
@@ -443,7 +529,6 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_sm_get_inputs: (a: number) => any;
   readonly dotlottieplayerwasm_sm_get_numeric_input: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_sm_get_string_input: (a: number, b: number, c: number) => [number, number];
-  readonly dotlottieplayerwasm_sm_override_current_state: (a: number, b: number, c: number, d: number) => number;
   readonly dotlottieplayerwasm_sm_poll_event: (a: number) => any;
   readonly dotlottieplayerwasm_sm_poll_internal_event: (a: number) => any;
   readonly dotlottieplayerwasm_sm_post_click: (a: number, b: number, c: number) => void;
@@ -472,6 +557,7 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_tick: (a: number, b: number) => number;
   readonly dotlottieplayerwasm_total_frames: (a: number) => number;
   readonly dotlottieplayerwasm_unload_font: (a: number, b: number) => number;
+  readonly dotlottieplayerwasm_unload_script: (a: number) => void;
   readonly dotlottieplayerwasm_use_frame_interpolation: (a: number) => number;
   readonly dotlottieplayerwasm_width: (a: number) => number;
   readonly longjmp: (a: number, b: number) => void;
@@ -562,12 +648,15 @@ export interface InitOutput {
   readonly wgpuTextureRelease: (a: number) => void;
   readonly wgpuTextureViewRelease: (a: number) => void;
   readonly __cxa_thread_atexit: (a: number, b: number, c: number) => number;
+  readonly wasm_bindgen_628bda27c0055e4f___convert__closures_____invoke___i32__true_: (a: number, b: number) => number;
   readonly __wbindgen_malloc_command_export: (a: number, b: number) => number;
   readonly __wbindgen_realloc_command_export: (a: number, b: number, c: number, d: number) => number;
   readonly __wbindgen_free_command_export: (a: number, b: number, c: number) => void;
   readonly __wbindgen_exn_store_command_export: (a: number) => void;
   readonly __externref_table_alloc_command_export: () => number;
   readonly __wbindgen_externrefs: WebAssembly.Table;
+  readonly __wbindgen_destroy_closure_command_export: (a: number, b: number) => void;
+  readonly __externref_table_dealloc_command_export: (a: number) => void;
   readonly __externref_drop_slice_command_export: (a: number, b: number) => void;
   readonly __wbindgen_start: () => void;
 }
