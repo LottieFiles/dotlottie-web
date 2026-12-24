@@ -155,6 +155,7 @@ wasm:
 	@cmp $(WASM_SIMD_STAGE)/dotlottie-player.js $(WEB_SRC_CORE)/dotlottie-player.js || \
 		{ printf "The SIMD build's JS glue differs from $(WEB_SRC_CORE)/dotlottie-player.js\n"; exit 1; }
 	cp $(WASM_SIMD_STAGE)/dotlottie-player.wasm $(WEB_SRC_CORE)/dotlottie-player.simd.wasm
+	cp $(DOTLOTTIE_RS_CRATE)/src/script/runtime/threads.js $(WEB_SRC_CORE)/dotlottie.script-threads.js
 	@printf "$(BOLD)$(GREEN)✓ Done$(RESET) → $(WEB_SRC_CORE)\n\n"
 
 # WebGL2 build

@@ -6,6 +6,8 @@ import init, {
   Status as CoreStatus,
   DotLottiePlayerWasm,
   register_font,
+  set_script_threads,
+  set_script_threads_url,
 } from './core/dotlottie-player';
 import type { EventListener, EventType } from './event-manager';
 import { EventManager } from './event-manager';
@@ -19,6 +21,7 @@ import {
   scriptDeviceEventAge,
 } from './script-device';
 import { type ScriptInputCall, scriptColor, setScriptInput } from './script-inputs';
+import { applyScriptThreads, chooseScriptThreads, chooseScriptThreadsUrl } from './script-threads';
 import type {
   AssetResolver,
   BezierPath,
@@ -366,6 +369,8 @@ export class DotLottie {
   }
 
   protected _createCore(): DotLottiePlayerWasm {
+    applyScriptThreads({ set_script_threads, set_script_threads_url });
+
     return new DotLottiePlayerWasm();
   }
 
@@ -2511,6 +2516,32 @@ export class DotLottie {
    */
   public static setWasmUrl(url: string): void {
     dotLottieWasmLoader().setWasmUrl(url);
+  }
+
+  /**
+   * Limits how many threads the scripts of all players use, the one that they draw on
+   * included. Unless this is called it is as many as there are cores, up to 8. With 1, scripts do
+   * the jobs of a frame on the thread that draws. Their workers have one thread at least.
+   *
+   * Call this before creating any player instances.
+   * @param count - The most threads to use
+   */
+  public static setScriptThreads(count: number): void {
+    chooseScriptThreads(count);
+  }
+
+  /**
+   * Has the threads of scripts loaded from a self-hosted copy of `dotlottie.script-threads.js`,
+   * for a page whose Content-Security-Policy allows no `blob:` in `worker-src`. Without it such a
+   * page still runs scripts, but on the thread that draws, where their workers hold up frames.
+   *
+   * The file is shipped as `@lottiefiles/dotlottie-web/dotlottie.script-threads.js`, has to be of
+   * the same version as the player, and must be served from the same origin as the page. Call this
+   * before creating any player instances.
+   * @param url - URL pointing to the self-hosted file
+   */
+  public static setScriptThreadsUrl(url: string): void {
+    chooseScriptThreadsUrl(url);
   }
 
   /**

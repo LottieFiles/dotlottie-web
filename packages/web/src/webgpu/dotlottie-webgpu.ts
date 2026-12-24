@@ -1,11 +1,12 @@
 import { IS_BROWSER, PACKAGE_NAME, PACKAGE_VERSION } from '../constants';
 import type { DotLottiePlayerWasm as CoreDotLottiePlayerWasm } from '../core/dotlottie-player';
 import { DotLottie } from '../dotlottie';
+import { applyScriptThreads } from '../script-threads';
 import type { WebGPUConfig } from '../types';
 import { getDefaultDPR } from '../utils';
 import { createWasmLoader } from '../wasm-loader';
 
-import init, { DotLottiePlayerWasm } from './dotlottie-player';
+import init, { DotLottiePlayerWasm, set_script_threads, set_script_threads_url } from './dotlottie-player';
 
 let webGPUWasmLoaderSingleton: ReturnType<typeof createWasmLoader> | null = null;
 
@@ -70,6 +71,8 @@ export class DotLottieWebGPU extends DotLottie {
   }
 
   protected override _createCore(): CoreDotLottiePlayerWasm {
+    applyScriptThreads({ set_script_threads, set_script_threads_url });
+
     return new DotLottiePlayerWasm() as unknown as CoreDotLottiePlayerWasm;
   }
 

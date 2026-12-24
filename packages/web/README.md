@@ -20,6 +20,8 @@
 * [Documentation](#documentation)
 * [Faster First Frame](#faster-first-frame)
 * [Scripts](#scripts)
+  * [Inputs](#inputs)
+  * [Threads](#threads)
 * [Strict Content-Security-Policy](#strict-content-security-policy)
 * [Supported Platforms](#supported-platforms)
   * [Browser Requirements](#browser-requirements)
@@ -133,6 +135,30 @@ player.addEventListener('scriptInputChange', ({ id, value }) => {
 * Colors are read as numbers, `0xRRGGBBAA`.
 * With `DotLottieWorker` all of these return promises.
 
+### Threads
+
+A script can split the work of a frame over several threads, its jobs, and have workers do what takes longer than a frame, such as finding a path or making a level. The player starts the threads that this takes, shares them between all players and ends them with the last script that uses them. There is nothing to turn on, but what a page allows matters:
+
+| A page                                                                                       | Workers of scripts                   | Jobs                                 |
+| -------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------ |
+| Any                                                                                          | On other threads                     | One by one on the thread that draws  |
+| [Cross-origin isolated](https://developer.mozilla.org/docs/Web/API/Window/crossOriginIsolated) | On other threads                     | Over several threads                 |
+| Whose CSP allows no `blob:` workers                                                          | On the thread that draws, see [below](#strict-content-security-policy) | One by one on the thread that draws |
+
+A page is cross-origin isolated if it is served with these headers. They also keep it from loading what other sites don't share with it, so try them on the whole page first:
+
+```
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+To leave more of the computer to the rest of your page, limit the threads before creating any player:
+
+```js
+DotLottie.setScriptThreads(2); // By default as many as there are cores, up to 8
+DotLottieWorker.setScriptThreads(2); // For each worker, that is for each `workerId`
+```
+
 ## Strict Content-Security-Policy
 
 `DotLottieWorker` starts its worker from a `blob:` URL by default, which needs `worker-src blob:`. If your CSP forbids that, self-host the worker script shipped at `@lottiefiles/dotlottie-web/dotlottie.worker.js` and point the player at it before constructing any instance:
@@ -145,6 +171,15 @@ DotLottieWorker.setWasmUrl('/js/dotlottie/dotlottie-player.wasm');
 ```
 
 The worker URL must be same-origin; browsers refuse cross-origin workers regardless of CSP. A URL-hosted worker inherits the page's CSP, so pair it with `setWasmUrl()` unless `connect-src` allows the jsdelivr/unpkg CDNs. Copy both files from the installed package on every upgrade so they match the runtime.
+
+The threads of [scripts](#threads) start from a `blob:` URL as well, in `DotLottie` too. Where that is forbidden scripts still run, but all on the thread that draws. To give them their threads, self-host `@lottiefiles/dotlottie-web/dotlottie.script-threads.js` in the same way:
+
+```js
+DotLottie.setScriptThreadsUrl('/js/dotlottie/dotlottie.script-threads.js');
+DotLottieWorker.setScriptThreadsUrl('/js/dotlottie/dotlottie.script-threads.js');
+```
+
+On a cross-origin isolated page, serve this file and `dotlottie.worker.js` with `Cross-Origin-Embedder-Policy: require-corp` too, or the browser refuses them.
 
 ## Supported Platforms
 

@@ -30,6 +30,7 @@ import type {
 import type { ScriptAudioCall } from '../script-audio';
 import type { ScriptDeviceEvent } from '../script-device';
 import type { ScriptInputCall } from '../script-inputs';
+import type { ScriptThreads } from '../script-threads';
 import type {
   BezierPathSlotValue,
   ColorSlotValue,
@@ -249,6 +250,7 @@ export interface MethodParamsMap {
   setWasmUrl: {
     url: string;
   };
+  setScriptThreads: ScriptThreads;
   stateMachineFireEvent: {
     instanceId: string;
     name: string;
@@ -561,6 +563,7 @@ export interface MethodResultMap {
   setUseFrameInterpolation: undefined;
   setViewport: boolean;
   setWasmUrl: undefined;
+  setScriptThreads: undefined;
   stateMachineFireEvent: undefined;
   stateMachineGet: string;
   stateMachineGetActiveId: string;

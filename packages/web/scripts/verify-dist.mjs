@@ -5,7 +5,11 @@
  * once before: ES2020 down-levels static class fields into top-level side-effectful
  * statements that no bundler can prove pure (issue #344). Statics on exported classes
  * must use the module-level lazy-singleton pattern instead (see src/worker/dotlottie.ts).
+ *
+ * It also fails if the self-hosted code of the threads of scripts is not that of the engines, which
+ * have it in them: the two talk over shared memory, whose layout may change with any version.
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -50,6 +54,21 @@ if (dotLottieOnly.length > MAX_DOTLOTTIE_ONLY_BYTES) {
   throw new Error(
     `verify-dist: DotLottie-only bundle is ${dotLottieOnly.length} bytes (limit ${MAX_DOTLOTTIE_ONLY_BYTES}). Raise the limit deliberately if this growth is intended.`,
   );
+}
+
+const threads = fs.readFileSync(path.join(distDir, 'dotlottie.script-threads.js'));
+
+for (const file of [
+  'dotlottie-player.wasm',
+  'dotlottie-player.simd.wasm',
+  'webgl/dotlottie-player.wasm',
+  'webgpu/dotlottie-player.wasm',
+]) {
+  if (!fs.readFileSync(path.join(distDir, file)).includes(threads)) {
+    throw new Error(
+      `verify-dist: dotlottie.script-threads.js is not the one that ${file} was built with. Run "make wasm-all".`,
+    );
+  }
 }
 
 console.log(`verify-dist: ok — DotLottie-only bundle is ${dotLottieOnly.length} bytes, worker tree-shaken.`);

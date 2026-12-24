@@ -10,6 +10,7 @@
       "**",
       "!**/CHANGELOG.md",
       "!**/dotlottie-player.js",
+      "!**/dotlottie.script-threads.js",
       "!**/dotlottie-player.types.ts",
       "!**/profiler.js",
       "!fixtures",

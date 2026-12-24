@@ -54,4 +54,5 @@ with_inputs shares '{"id":"size","type":"number","name":"Size","value":10,"min":
   {"id":"level","type":"choice","value":1,"options":[{"value":1,"name":"Easy"},{"value":4,"name":"Hard"}]},
   {"id":"name","type":"text","value":"Ada","maxLength":12},{"id":"path","type":"numbers","value":[1,2]},
   {"id":"go","type":"trigger"},{"id":"first","type":"number","readonly":true},{"id":"done","type":"trigger"}'
+with_inputs works '{"id":"answered","type":"number","readonly":true},{"id":"slowest","type":"number","readonly":true}'
 rm -r "$work"

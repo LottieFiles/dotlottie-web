@@ -1350,6 +1350,10 @@ const commands: {
 
     instance.setUseFrameInterpolation(useFrameInterpolation);
   },
+  setScriptThreads: (request) => {
+    if (request.params.count) DotLottie.setScriptThreads(request.params.count);
+    if (request.params.url) DotLottie.setScriptThreadsUrl(request.params.url);
+  },
   setWasmUrl: (request) => {
     DotLottie.setWasmUrl(request.params.url);
   },
