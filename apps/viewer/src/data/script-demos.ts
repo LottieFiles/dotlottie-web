@@ -10,6 +10,19 @@ export interface ScriptDemo {
 // How the files are made is in fixtures/script-demos/build.sh.
 export const scriptDemos: ScriptDemo[] = [
   {
+    id: 'emberline',
+    name: 'Emberline',
+    tagline: 'Nine runs over the roofs of an old city, from dusk to dawn',
+    about:
+      'A whole game: light the lanterns to keep the dark behind you, and reach the beacon. Crates, glass and bridges have physics, the moves are from motion capture (mocap.cs.cmu.edu), and the pictures were ray traced ahead of time.',
+    controls: [
+      ['Left and right, or tap a lantern', 'Choose a level'],
+      ['Up, Space or tap', 'Jump, and again to flip'],
+      ['Down or swipe down', 'Slide, and roll as you land'],
+      ['Esc', 'Back to the levels'],
+    ],
+  },
+  {
     id: 'particles',
     name: 'Particles',
     tagline: 'Two million, all moved on every frame',

@@ -20,6 +20,7 @@ const isOnGpu = hasGpu();
 const Player = isOnGpu ? (DotLottieWebGL as unknown as typeof DotLottie) : DotLottie;
 
 interface DemoStageProps {
+  id: string;
   name: string;
   onFrames: (perSecond: number) => void;
   onSize: (bytes: number) => void;
@@ -28,7 +29,7 @@ interface DemoStageProps {
   volume: number;
 }
 
-export const DemoStage = ({ name, onFrames, onSize, src, volume }: DemoStageProps): JSX.Element => {
+export const DemoStage = ({ id: demo, name, onFrames, onSize, src, volume }: DemoStageProps): JSX.Element => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<DotLottie | null>(null);
   const loud = useRef(volume);
@@ -57,6 +58,13 @@ export const DemoStage = ({ name, onFrames, onSize, src, volume }: DemoStageProp
           // By default it draws fewer pixels than the screen has, which the CPU needs.
           ...(isOnGpu && { renderConfig: { devicePixelRatio: window.devicePixelRatio } }),
         });
+        // A script that has an input of this name gives what it is to be given the next time.
+        const key = `scripts.save.${demo}`;
+        const saved = window.localStorage.getItem(key);
+        if (saved) made.setScriptText('save', saved);
+        made.addEventListener('scriptInputChange', ({ id, value }) => {
+          if (id === 'save') window.localStorage.setItem(key, String(value));
+        });
         made.addEventListener('scriptError', (event) => setError(String(event.error)));
         made.addEventListener('loadError', (event) => setError(String(event.error)));
         player.current = made;
@@ -70,7 +78,7 @@ export const DemoStage = ({ name, onFrames, onSize, src, volume }: DemoStageProp
       made?.destroy();
       player.current = null;
     };
-  }, [src, onSize]);
+  }, [demo, src, onSize]);
 
   useEffect(() => {
     loud.current = volume;

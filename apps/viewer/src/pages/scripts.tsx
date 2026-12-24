@@ -54,6 +54,7 @@ export const Scripts = (): JSX.Element => {
 
         {isSettled ? (
           <DemoStage
+            id={demo.id}
             name={demo.name}
             onFrames={setFrames}
             onSize={setBytes}
@@ -111,7 +112,7 @@ export const Scripts = (): JSX.Element => {
           </dl>
         </section>
 
-        <nav aria-label="Demos" className="grid gap-4 mt-8 sm:grid-cols-3">
+        <nav aria-label="Demos" className="grid gap-4 mt-8 sm:grid-cols-2 lg:grid-cols-4">
           {scriptDemos.map((one) => (
             <button
               key={one.id}
