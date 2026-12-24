@@ -12,8 +12,8 @@ export const scriptDemos: ScriptDemo[] = [
   {
     id: 'particles',
     name: 'Particles',
-    tagline: 'Up to two million, all moved on every frame',
-    about: 'Left alone, it adds particles until your machine cannot keep 60 frames a second.',
+    tagline: 'Two million, all moved on every frame',
+    about: 'Two million particles, or as many as your machine can move 60 times a second.',
     controls: [
       ['Hold the pointer', 'Pull them'],
       ['Space', 'Next shape'],
@@ -35,7 +35,7 @@ export const scriptDemos: ScriptDemo[] = [
     id: 'glide',
     name: 'Glide',
     tagline: 'A paper plane over an endless voxel land',
-    about: 'The land is 3D, and the script draws every pixel of it. No WebGL. It flies itself until you steer.',
+    about: 'The land is 3D, and the script draws every pixel of it. It flies itself until you steer.',
     controls: [
       ['Pointer or arrows', 'Steer'],
       ['Hold or Space', 'Faster'],

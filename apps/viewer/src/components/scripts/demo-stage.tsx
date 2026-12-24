@@ -1,8 +1,23 @@
 import { DotLottie } from '@lottiefiles/dotlottie-web';
+import { DotLottie as DotLottieWebGL } from '@lottiefiles/dotlottie-web/webgl';
 import { type JSX, useEffect, useRef, useState } from 'react';
+import webglWasmUrl from '../../../../../packages/web/src/webgl/dotlottie-player.wasm?url';
 import { softwareWasmUrl } from '../../utils/wasm-url';
 
 DotLottie.setWasmUrl(softwareWasmUrl);
+DotLottieWebGL.setWasmUrl(new URL(webglWasmUrl, window.location.origin).href);
+
+// The GPU stretches a picture to the whole screen for nothing. `?renderer=cpu` is to compare.
+const hasGpu = (): boolean => {
+  if (new URLSearchParams(window.location.search).get('renderer') === 'cpu') return false;
+  const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
+  gl?.getExtension('WEBGL_lose_context')?.loseContext();
+
+  return gl !== null;
+};
+// The two have the same methods, but each package entry has its own types.
+const isOnGpu = hasGpu();
+const Player = isOnGpu ? (DotLottieWebGL as unknown as typeof DotLottie) : DotLottie;
 
 interface DemoStageProps {
   isMuted: boolean;
@@ -32,13 +47,13 @@ export const DemoStage = ({ isMuted, name, onFrames, onSize, src }: DemoStagePro
         if (abort.signal.aborted || !canvas.current) return;
 
         onSize(data.byteLength);
-        made = new DotLottie({
+        made = new Player({
           autoplay: true,
           canvas: canvas.current,
           captureInput: true,
           data,
-          // They work out every pixel, so there are no more of them on a finer screen.
-          renderConfig: { devicePixelRatio: 1 },
+          // By default it draws fewer pixels than the screen has, which the CPU needs.
+          ...(isOnGpu && { renderConfig: { devicePixelRatio: window.devicePixelRatio } }),
         });
         made.addEventListener('scriptError', (event) => setError(String(event.error)));
         made.addEventListener('loadError', (event) => setError(String(event.error)));
