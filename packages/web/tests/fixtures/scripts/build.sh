@@ -39,4 +39,19 @@ cp tones.mp3 "$work/u/"
 printf '{"version":"2","animations":[],"scripts":[{"id":"sings","width":100,"height":100}],"initial":{"script":"sings"}}' \
   > "$work/manifest.json"
 (cd "$work" && zip -q -9 -X -D -r out.zip manifest.json w u) && mv "$work/out.zip" sings.lottie
+
+# And those whose manifest lists inputs.
+rm -r "$work/u"
+with_inputs() {
+  rm "$work"/w/*
+  compile "$1"
+  printf '{"version":"2","animations":[],"scripts":[{"id":"%s","width":100,"height":100,"inputs":[%s]}],"initial":{"script":"%s"}}' \
+    "$1" "$2" "$1" > "$work/manifest.json"
+  (cd "$work" && zip -q -9 -X -D -r out.zip manifest.json w) && mv "$work/out.zip" "$1.lottie"
+}
+with_inputs shares '{"id":"size","type":"number","name":"Size","value":10,"min":0,"max":50,"step":5,"unit":"px"},
+  {"id":"on","type":"boolean","value":true},{"id":"sky","type":"color","value":"#FF0000"},
+  {"id":"level","type":"choice","value":1,"options":[{"value":1,"name":"Easy"},{"value":4,"name":"Hard"}]},
+  {"id":"name","type":"text","value":"Ada","maxLength":12},{"id":"path","type":"numbers","value":[1,2]},
+  {"id":"go","type":"trigger"},{"id":"first","type":"number","readonly":true},{"id":"done","type":"trigger"}'
 rm -r "$work"

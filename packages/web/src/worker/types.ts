@@ -29,6 +29,7 @@ import type {
 } from '../event-manager';
 import type { ScriptAudioCall } from '../script-audio';
 import type { ScriptDeviceEvent } from '../script-device';
+import type { ScriptInputCall } from '../script-inputs';
 import type {
   BezierPathSlotValue,
   ColorSlotValue,
@@ -38,6 +39,7 @@ import type {
   Mode,
   RenderConfig,
   ScalarSlotValue,
+  ScriptInputValue,
   SlotType,
   StateMachineConfig,
   TextSlotValue,
@@ -59,6 +61,7 @@ export interface MethodParamsMap {
     config: Config;
     height: number;
     instanceId: string;
+    scriptInputs: ScriptInputCall[];
     width: number;
   };
   destroy: {
@@ -76,6 +79,8 @@ export interface MethodParamsMap {
   load: {
     config: Omit<Config, 'canvas'>;
     instanceId: string;
+    /** For the script of this file, and not for the one that runs */
+    scriptInputs?: ScriptInputCall[];
   };
   loadAnimation: {
     animationId: string;
@@ -364,6 +369,14 @@ export interface MethodParamsMap {
   unloadScript: {
     instanceId: string;
   };
+  scriptInput: {
+    id: string;
+    instanceId: string;
+  };
+  setScriptInput: {
+    input: ScriptInputCall;
+    instanceId: string;
+  };
 }
 
 export interface RpcRequest<T extends keyof MethodParamsMap> {
@@ -447,6 +460,10 @@ export interface MethodResultMap {
   };
   onScriptError: {
     event: ScriptErrorEvent;
+    instanceId: string;
+  };
+  onScriptInputChanges: {
+    changes: Array<{ id: string; value: ScriptInputValue }>;
     instanceId: string;
   };
   onStateMachineBooleanInputValueChange: {
@@ -574,6 +591,8 @@ export interface MethodResultMap {
   stop: undefined;
   unfreeze: undefined;
   unloadScript: undefined;
+  scriptInput: ScriptInputValue | undefined;
+  setScriptInput: boolean;
 }
 
 export interface RpcResponse<U extends keyof MethodResultMap> {

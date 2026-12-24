@@ -101,6 +101,38 @@ player.unloadScript();
 * Browsers let a page make no sound before somebody clicks, taps or presses a key on it. What a script plays is heard from then on, from where it is by then. `setVolume()` is for scripts too.
 * With `DotLottieWorker`, `loadScript()` and `unloadScript()` return promises.
 
+### Inputs
+
+Inputs are the values that an app and a script share. The file's manifest lists them, with what it takes to show a control for each:
+
+```js
+player.addEventListener('load', () => {
+  const { inputs } = player.manifest.scripts.find(({ id }) => id === 'game');
+  // [{ id: 'speed', name: 'Speed', type: 'number', value: 200, min: 0, max: 500, step: 10, unit: 'px/s' }, …]
+});
+
+player.setScriptNumber('speed', 300);
+player.setScriptBoolean('night', true);
+player.setScriptColor('accent', '#FFC828');
+player.setScriptChoice('level', 4); // The `value` of one of its `options`
+player.setScriptText('player', 'Ada');
+player.setScriptNumbers('sales', [3, 0.5, 8]);
+player.fireScriptTrigger('restart');
+
+player.scriptInput('speed'); // 300
+
+// What the script sets, such as a score
+player.addEventListener('scriptInputChange', ({ id, value }) => {
+  if (id === 'score') localStorage.setItem('score', value);
+});
+```
+
+* What is set while no script runs is kept for the next one, which has it from its start on. So a saved game can be set right after `new DotLottie()`. For the script of another file, call `unloadScript()`, set its inputs, and then `load()`.
+* A setter returns `false` if the script that runs has no such input, or one of another kind, or a `readonly` one, which only the script sets.
+* An input that a script sets many times in a frame is told of once, as it is by the end of the frame.
+* Colors are read as numbers, `0xRRGGBBAA`.
+* With `DotLottieWorker` all of these return promises.
+
 ## Strict Content-Security-Policy
 
 `DotLottieWorker` starts its worker from a `blob:` URL by default, which needs `worker-src blob:`. If your CSP forbids that, self-host the worker script shipped at `@lottiefiles/dotlottie-web/dotlottie.worker.js` and point the player at it before constructing any instance:

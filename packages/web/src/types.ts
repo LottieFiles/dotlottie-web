@@ -258,6 +258,34 @@ export interface StateMachineConfig {
   };
 }
 
+/** What an input of a script is. A color is a number, `0xRRGGBBAA`. */
+export type ScriptInputValue = boolean | number | string | Float32Array;
+
+/**
+ * An input of a script, with what it takes to show a control for it. `value` is what it starts with.
+ * The player holds nobody to `min`, `max`, `step` and `maxLength`.
+ */
+export type ManifestScriptInput = {
+  description?: string;
+  /** Inputs of one group belong together */
+  group?: string;
+  id: string;
+  /** What to call it, or null to go by its ID */
+  name: string | null;
+  /** Only the script sets it: show what it is, and no control */
+  readonly?: boolean;
+} & (
+  | { max?: number; min?: number; step?: number; type: 'number'; unit?: string; value: number }
+  | { type: 'boolean'; value: boolean }
+  /** `#RRGGBBAA` */
+  | { type: 'color'; value: string }
+  /** `value` is that of one of the options */
+  | { options: Array<{ name: string | null; value: number }>; type: 'choice'; value: number }
+  | { maxLength?: number; type: 'text'; value: string }
+  | { type: 'trigger' }
+  | { type: 'numbers'; value: number[] }
+);
+
 /**
  * dotLottie manifest containing metadata about available animations, themes, and state machines.
  * Included in .lottie files to describe the contents and relationships between components.
@@ -289,7 +317,7 @@ export interface Manifest {
     stateMachine?: string;
   };
   /** List of available scripts */
-  scripts?: Array<{ height?: number; id: string; name?: string; width?: number }>;
+  scripts?: Array<{ height?: number; id: string; inputs?: ManifestScriptInput[]; name?: string; width?: number }>;
   /** List of available state machines for interactive behavior */
   stateMachines?: Array<{ id: string }>;
   /** List of available themes that can modify animation appearance */

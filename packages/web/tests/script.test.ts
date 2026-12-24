@@ -384,6 +384,115 @@ describe.each([
     expect(await colorsAt(canvas, 5, 95)).toEqual(['black']);
   });
 
+  test('has inputs, which the manifest lists', async () => {
+    await load('shares');
+
+    const inputs = player.manifest?.scripts?.[0]?.inputs;
+
+    expect(inputs?.map(({ id, type }) => [id, type])).toEqual([
+      ['size', 'number'],
+      ['on', 'boolean'],
+      ['sky', 'color'],
+      ['level', 'choice'],
+      ['name', 'text'],
+      ['path', 'numbers'],
+      ['go', 'trigger'],
+      ['first', 'number'],
+      ['done', 'trigger'],
+    ]);
+    expect(inputs?.[0]).toMatchObject({ max: 50, min: 0, name: 'Size', step: 5, unit: 'px', value: 10 });
+    expect(inputs?.[2]).toMatchObject({ value: '#FF0000FF' });
+    expect(inputs?.[7]?.readonly).toBe(true);
+    await becomes(canvas, 50, 50, 'red');
+    expect(await player.scriptInput('size')).toBe(10);
+    expect(await player.scriptInput('sky')).toBe(0xff0000ff);
+    expect(await player.scriptInput('missing')).toBeUndefined();
+  });
+
+  test('sets inputs, and tells of those that the script sets', async () => {
+    await load('shares');
+    const changes: Array<[string, unknown]> = [];
+
+    player.addEventListener('scriptInputChange', ({ id, value }) => {
+      changes.push([id, value instanceof Float32Array ? [...value] : value]);
+    });
+
+    expect(await player.setScriptColor('sky', '#00F')).toBe(true);
+    await becomes(canvas, 50, 50, 'blue');
+    expect(await player.setScriptColor('sky', 0x00ff00ff)).toBe(true);
+    await becomes(canvas, 50, 50, 'green');
+
+    expect(await player.setScriptNumber('size', 30)).toBe(true);
+    expect(await player.setScriptBoolean('on', false)).toBe(true);
+    expect(await player.setScriptChoice('level', 4)).toBe(true);
+    expect(await player.setScriptText('name', 'Zoë')).toBe(true);
+    expect(await player.setScriptNumbers('path', [1.5, 3])).toBe(true);
+    await sleep(100);
+    // An app is not told of what it set itself.
+    expect(changes.filter(([id]) => id !== 'first')).toEqual([]);
+
+    changes.length = 0;
+    expect(await player.fireScriptTrigger('go')).toBe(true);
+    await vi.waitFor(() => expect(changes).toHaveLength(5));
+    expect(changes.sort(([a], [b]) => a.localeCompare(b))).toEqual([
+      ['done', 2],
+      ['name', 'Zoë!'],
+      ['on', true],
+      ['path', [3, 6]],
+      ['size', 34],
+    ]);
+    expect(await player.scriptInput('name')).toBe('Zoë!');
+    expect(await player.scriptInput('path')).toEqual(new Float32Array([3, 6]));
+
+    // One that is not there, of another kind, readonly, or no color or number.
+    expect(await player.setScriptNumber('missing', 1)).toBe(false);
+    expect(await player.setScriptNumber('name', 1)).toBe(false);
+    expect(await player.setScriptNumber('first', 1)).toBe(false);
+    expect(await player.setScriptNumber('size', NaN)).toBe(false);
+    expect(await player.setScriptColor('sky', 'blue')).toBe(false);
+    expect(await player.setScriptChoice('level', -1)).toBe(false);
+  });
+
+  test('hands a script what was set before it started', async () => {
+    // Also if there is nothing to wait for between the two.
+    const data = await (await fetch(file('shares'))).arrayBuffer();
+
+    for (const config of [{ data }, { src: file('shares') }]) {
+      player = new Player({ canvas, ...config });
+      const first = new Promise((done) => {
+        player.addEventListener('scriptInputChange', ({ id, value }) => {
+          if (id === 'first') done(value);
+        });
+      });
+
+      expect(await Promise.all([player.setScriptNumber('size', 42), player.setScriptColor('sky', '#0000ff')])).toEqual([
+        true,
+        true,
+      ]);
+      expect(await first).toBe(42);
+      await becomes(canvas, 50, 50, 'blue');
+      await player.destroy();
+      await sleep(20);
+      canvas.remove();
+      canvas = createCanvas();
+    }
+  });
+
+  test.skipIf(!isWorker)('hands what is set to the script of the player that takes over the canvas', async () => {
+    await load('shares');
+
+    const second = new Player({ canvas, src: file('shares') });
+    const first = new Promise((done) => {
+      second.addEventListener('scriptInputChange', ({ id, value }) => {
+        if (id === 'first') done(value);
+      });
+    });
+
+    player = second;
+    void second.setScriptNumber('size', 42);
+    expect(await first).toBe(42);
+  });
+
   test.skipIf(isWorker)('goes on, and hears, on another canvas', async () => {
     await load('hears');
     const other = createCanvas();

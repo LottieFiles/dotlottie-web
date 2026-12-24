@@ -1,3 +1,5 @@
+import type { ScriptInputValue } from './types';
+
 /**
  * Represents the different types of events that can be dispatched.
  */
@@ -17,6 +19,7 @@ export type EventType =
   | 'render'
   | 'ready'
   | 'scriptError'
+  | 'scriptInputChange'
   | 'stateMachineStart'
   | 'stateMachineStop'
   | 'stateMachineTransition'
@@ -144,6 +147,17 @@ export interface ScriptErrorEvent extends BaseEvent {
   type: 'scriptError';
 }
 
+/**
+ * Event fired when a script set one of its inputs, or fired a trigger: once a frame for each of them.
+ */
+export interface ScriptInputChangeEvent extends BaseEvent {
+  /** ID of the input, as in the manifest */
+  id: string;
+  type: 'scriptInputChange';
+  /** What it is now. A color is `0xRRGGBBAA`, and of a trigger it is how often it was fired. */
+  value: ScriptInputValue;
+}
+
 export interface StateMachineStartEvent extends BaseEvent {
   type: 'stateMachineStart';
 }
@@ -228,6 +242,7 @@ export type Event =
   | RenderEvent
   | ReadyEvent
   | ScriptErrorEvent
+  | ScriptInputChangeEvent
   | StateMachineStartEvent
   | StateMachineStopEvent
   | StateMachineTransitionEvent

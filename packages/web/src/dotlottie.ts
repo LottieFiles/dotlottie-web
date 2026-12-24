@@ -18,6 +18,7 @@ import {
   type ScriptDeviceEvent,
   scriptDeviceEventAge,
 } from './script-device';
+import { type ScriptInputCall, scriptColor, setScriptInput } from './script-inputs';
 import type {
   AssetResolver,
   BezierPath,
@@ -34,6 +35,7 @@ import type {
   RenderConfig,
   RenderSurface,
   ScalarSlotValue,
+  ScriptInputValue,
   SlotType,
   StateMachineConfig,
   TextSlotValue,
@@ -215,6 +217,9 @@ export class DotLottie {
 
   private _stopScriptDevice: (() => void) | null = null;
 
+  // What was set for a script before there is an engine, which keeps it from then on.
+  private _earlyScriptInputs: ScriptInputCall[] = [];
+
   // A worker has none of its own.
   private _scriptAudio: ScriptAudio | null = typeof AudioContext === 'undefined' ? null : new ScriptAudioPlayer();
 
@@ -279,6 +284,7 @@ export class DotLottie {
         this._dotLottieCore.set_autoplay_scripts(config.autoplayScripts ?? true);
         this._dotLottieCore.set_script_audio(this._scriptAudio);
         this._captureInput = config.captureInput ?? false;
+        for (const input of this._earlyScriptInputs.splice(0)) setScriptInput(this._dotLottieCore, input);
 
         this._stateMachineId = config.stateMachineId ?? '';
         this._themeId = config.themeId ?? '';
@@ -1306,6 +1312,8 @@ export class DotLottie {
         this._draw();
       }
 
+      if (hadScript) this._dispatchScriptInputs();
+
       // Event listeners can stop or restart the loop during this frame.
       if (this._animationFrameId === frameId) {
         this._animationFrameId = this._frameManager.requestAnimationFrame(this._boundAnimationLoop);
@@ -1842,6 +1850,112 @@ export class DotLottie {
 
     this._onScriptChange();
     if (!this._needsFrames()) this._stopAnimationLoop();
+  }
+
+  /**
+   * Sets a number that the script has as an input. The script has it in its next frame.
+   *
+   * Inputs that are set while no script runs are kept for the next one, which has them from its
+   * start on: set a saved game, say, right after the player is made. While a script runs, what it
+   * does not have as an input, or not of this kind, or only as a readonly one, is not set.
+   * @param id - ID of the input, as in the manifest
+   * @param value - The number
+   * @returns Whether it was set
+   */
+  public setScriptNumber(id: string, value: number): boolean {
+    return this.applyScriptInput(['number', id, value]);
+  }
+
+  /**
+   * Sets an input of the script that is on or off. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @param value - Whether it is on
+   * @returns Whether it was set
+   */
+  public setScriptBoolean(id: string, value: boolean): boolean {
+    return this.applyScriptInput(['boolean', id, value]);
+  }
+
+  /**
+   * Sets an input of the script that is a color. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @param value - `'#RRGGBB'`, `'#RRGGBBAA'` or a number, `0xRRGGBBAA`
+   * @returns Whether it was set
+   */
+  public setScriptColor(id: string, value: number | string): boolean {
+    return this.applyScriptInput(['color', id, scriptColor(value)]);
+  }
+
+  /**
+   * Sets an input of the script that is one of some options. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @param value - The `value` of the option
+   * @returns Whether it was set
+   */
+  public setScriptChoice(id: string, value: number): boolean {
+    return this.applyScriptInput(['choice', id, value]);
+  }
+
+  /**
+   * Sets an input of the script that is a text. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @param value - The text
+   * @returns Whether it was set
+   */
+  public setScriptText(id: string, value: string): boolean {
+    return this.applyScriptInput(['text', id, value]);
+  }
+
+  /**
+   * Sets an input of the script that is a list of numbers. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @param value - The numbers
+   * @returns Whether it was set
+   */
+  public setScriptNumbers(id: string, value: ArrayLike<number>): boolean {
+    return this.applyScriptInput(['numbers', id, Float32Array.from(value)]);
+  }
+
+  /**
+   * Fires a trigger of the script. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @returns Whether it was fired
+   */
+  public fireScriptTrigger(id: string): boolean {
+    return this.applyScriptInput(['trigger', id]);
+  }
+
+  /**
+   * What an input of the running script is now, whoever set it. A color is a number, `0xRRGGBBAA`.
+   * To hear of what the script sets, listen to 'scriptInputChange'.
+   * @param id - ID of the input, as in the manifest
+   * @returns The value, undefined if the script that runs has no such input
+   */
+  public scriptInput(id: string): ScriptInputValue | undefined {
+    return this._dotLottieCore?.script_input(id);
+  }
+
+  /**
+   * @internal
+   * Sets an input of a script, or keeps it for the next one.
+   */
+  public applyScriptInput(input: ScriptInputCall): boolean {
+    if (this._dotLottieCore) return setScriptInput(this._dotLottieCore, input);
+
+    this._earlyScriptInputs.push(input);
+
+    return true;
+  }
+
+  /** Tells of what the script set in a frame, once all of it is known. */
+  private _dispatchScriptInputs(): void {
+    const changes: Array<{ id: string; value: ScriptInputValue }> = [];
+
+    for (let change = this._dotLottieCore?.poll_script_input(); change; ) {
+      changes.push(change);
+      change = this._dotLottieCore?.poll_script_input();
+    }
+    for (const change of changes) this._eventManager.dispatch({ type: 'scriptInputChange', ...change });
   }
 
   private _onScriptChange(): void {

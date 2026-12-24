@@ -16,6 +16,7 @@ import type {
   RenderErrorEvent,
   RenderEvent,
   ScriptErrorEvent,
+  ScriptInputChangeEvent,
   StateMachineBooleanInputValueChangeEvent,
   StateMachineCustomEvent,
   StateMachineErrorEvent,
@@ -39,6 +40,9 @@ import type { MethodParamsMap, MethodResultMap, RpcRequest, RpcResponse } from '
 
 const instancesMap = new Map<string, DotLottie>();
 const audioMap = new Map<string, ScriptAudioSender>();
+
+/** What scripts set since the last message of it. Those of a frame go in one. */
+const scriptInputChanges = new Map<string, MethodResultMap['onScriptInputChanges']['changes']>();
 
 const eventHandlerMap: Record<EventType, (instanceId: string) => (event: Event) => void> = {
   ready: (instanceId: string) => (event) => {
@@ -233,6 +237,30 @@ const eventHandlerMap: Record<EventType, (instanceId: string) => (event: Event) 
     };
 
     self.postMessage(response);
+  },
+  scriptInputChange: (instanceId: string) => (event: Event) => {
+    const { id, value } = event as ScriptInputChangeEvent;
+    const waiting = scriptInputChanges.get(instanceId);
+
+    if (waiting) {
+      waiting.push({ id, value });
+
+      return;
+    }
+
+    const changes = [{ id, value }];
+
+    scriptInputChanges.set(instanceId, changes);
+    queueMicrotask(() => {
+      const response: RpcResponse<'onScriptInputChanges'> = {
+        id: '',
+        method: 'onScriptInputChanges',
+        result: { changes, instanceId },
+      };
+
+      scriptInputChanges.delete(instanceId);
+      self.postMessage(response);
+    });
   },
   stateMachineStart: (instanceId: string) => (event: Event) => {
     const stateMachineStartEvent = event as StateMachineStartEvent;
@@ -824,6 +852,8 @@ const commands: {
 
     const instance = new DotLottie(config);
 
+    for (const input of request.params.scriptInputs) instance.applyScriptInput(input);
+
     if (instance.canvas) {
       instance.canvas.height = height;
       instance.canvas.width = width;
@@ -860,6 +890,7 @@ const commands: {
       'render',
       'ready',
       'scriptError',
+      'scriptInputChange',
       'stateMachineStart',
       'stateMachineStop',
       'stateMachineTransition',
@@ -915,6 +946,11 @@ const commands: {
       throw new Error(`Instance with id ${instanceId} does not exist.`);
     }
 
+    if (request.params.scriptInputs?.length) {
+      instance.unloadScript();
+      for (const input of request.params.scriptInputs) instance.applyScriptInput(input);
+    }
+
     instance.load(config);
   },
   loadAnimation: (request) => {
@@ -952,6 +988,9 @@ const commands: {
 
     instance.unloadScript();
   },
+  scriptInput: (request) => instancesMap.get(request.params.instanceId)?.scriptInput(request.params.id),
+  setScriptInput: (request) =>
+    instancesMap.get(request.params.instanceId)?.applyScriptInput(request.params.input) ?? false,
   addScriptDeviceEvents: (request) => {
     // What was sent as the instance was destroyed is of no use.
     instancesMap.get(request.params.instanceId)?.addScriptDeviceEvents(request.params.events);

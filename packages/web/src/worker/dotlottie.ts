@@ -5,6 +5,7 @@ import { OffscreenObserver } from '../offscreen-observer';
 import { CanvasResizeObserver } from '../resize-observer';
 import { type ScriptAudioCall, ScriptAudioPlayer } from '../script-audio';
 import { listenForScriptDevice } from '../script-device';
+import { type ScriptInputCall, scriptColor } from '../script-inputs';
 import type {
   BezierPathSlotValue,
   ColorSlotValue,
@@ -16,6 +17,7 @@ import type {
   Mode,
   RenderConfig,
   ScalarSlotValue,
+  ScriptInputValue,
   SlotType,
   StateMachineConfig,
   TextSlotValue,
@@ -225,6 +227,12 @@ export class DotLottieWorker {
 
   private _stopScriptDevice: (() => void) | null = null;
 
+  // What was set for a script before the worker was told to make the player, and null from then on.
+  private _earlyScriptInputs: ScriptInputCall[] | null = [];
+
+  // Until the first message of this facade is posted, which the others are to go after.
+  private _opening: Promise<void> | null = null;
+
   private _scriptAudio: ScriptAudioPlayer | null = null;
 
   private _pendingConfig: Config | null = null;
@@ -286,6 +294,18 @@ export class DotLottieWorker {
 
     if (audio.method === 'onScriptAudio') {
       if (audio.result.instanceId === this._id) this._playScriptAudio(audio.result.call);
+
+      return;
+    }
+
+    const inputs = event.data as RpcResponse<'onScriptInputChanges'>;
+
+    if (inputs.method === 'onScriptInputChanges') {
+      if (inputs.result.instanceId === this._id) {
+        for (const change of inputs.result.changes) {
+          this._eventManager.dispatch({ type: 'scriptInputChange', ...change });
+        }
+      }
 
       return;
     }
@@ -498,7 +518,9 @@ export class DotLottieWorker {
   }
 
   private async _createInstance(config: Config): Promise<void> {
-    if (!this._canvas) {
+    const canvas = this._canvas;
+
+    if (!canvas) {
       return;
     }
 
@@ -506,8 +528,8 @@ export class DotLottieWorker {
 
     let offscreen: OffscreenCanvas;
 
-    if (isHTMLCanvas(this._canvas)) {
-      const entry = canvasRegistry.get(this._canvas);
+    if (isHTMLCanvas(canvas)) {
+      const entry = canvasRegistry.get(canvas);
 
       if (entry && entry.workerId === this._workerId) {
         await this._adopt(entry, config);
@@ -517,29 +539,32 @@ export class DotLottieWorker {
 
       // A registered canvas with a different workerId falls through: an OffscreenCanvas
       // cannot move between workers, so the transfer below throws as before.
-      offscreen = this._canvas.transferControlToOffscreen();
+      offscreen = canvas.transferControlToOffscreen();
 
-      canvasRegistry.set(this._canvas, {
+      canvasRegistry.set(canvas, {
         destroyTimer: null,
         facade: this,
         instanceId: this._id,
         workerId: this._workerId,
       });
     } else {
-      offscreen = this._canvas;
+      offscreen = canvas;
     }
 
-    const { instanceId } = await this._sendMessage(
-      'create',
-      {
-        instanceId: this._id,
-        config: {
-          ...toWorkerConfig(config),
-          canvas: offscreen as unknown as HTMLCanvasElement,
+    const { instanceId } = await this._open((scriptInputs) =>
+      this._post(
+        'create',
+        {
+          instanceId: this._id,
+          scriptInputs,
+          config: {
+            ...toWorkerConfig(config),
+            canvas: offscreen as unknown as HTMLCanvasElement,
+          },
+          ...getCanvasSize(canvas, config.renderConfig?.devicePixelRatio || getDefaultDPR()),
         },
-        ...getCanvasSize(this._canvas, config.renderConfig?.devicePixelRatio || getDefaultDPR()),
-      },
-      [offscreen],
+        [offscreen],
+      ),
     );
 
     if (instanceId !== this._id) {
@@ -577,7 +602,7 @@ export class DotLottieWorker {
 
     const { canvas: _adoptedCanvas, ...loadConfig } = toWorkerConfig(config);
 
-    await this._sendMessage('load', { config: loadConfig, instanceId: this._id });
+    await this._open((scriptInputs) => this._post('load', { config: loadConfig, instanceId: this._id, scriptInputs }));
     await this._updateDotLottieInstanceState();
   }
 
@@ -1062,6 +1087,127 @@ export class DotLottieWorker {
     await this._updateDotLottieInstanceState();
   }
 
+  /**
+   * Sets a number that the script has as an input. The script has it in its next frame.
+   *
+   * Inputs that are set while no script runs are kept for the next one, which has them from its
+   * start on: set a saved game, say, right after the player is made. While a script runs, what it
+   * does not have as an input, or not of this kind, or only as a readonly one, is not set.
+   * @param id - ID of the input, as in the manifest
+   * @param value - The number
+   * @returns Promise of whether it was set
+   */
+  public async setScriptNumber(id: string, value: number): Promise<boolean> {
+    return this._setScriptInput(['number', id, value]);
+  }
+
+  /**
+   * Sets an input of the script that is on or off. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @param value - Whether it is on
+   * @returns Promise of whether it was set
+   */
+  public async setScriptBoolean(id: string, value: boolean): Promise<boolean> {
+    return this._setScriptInput(['boolean', id, value]);
+  }
+
+  /**
+   * Sets an input of the script that is a color. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @param value - `'#RRGGBB'`, `'#RRGGBBAA'` or a number, `0xRRGGBBAA`
+   * @returns Promise of whether it was set
+   */
+  public async setScriptColor(id: string, value: number | string): Promise<boolean> {
+    return this._setScriptInput(['color', id, scriptColor(value)]);
+  }
+
+  /**
+   * Sets an input of the script that is one of some options. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @param value - The `value` of the option
+   * @returns Promise of whether it was set
+   */
+  public async setScriptChoice(id: string, value: number): Promise<boolean> {
+    return this._setScriptInput(['choice', id, value]);
+  }
+
+  /**
+   * Sets an input of the script that is a text. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @param value - The text
+   * @returns Promise of whether it was set
+   */
+  public async setScriptText(id: string, value: string): Promise<boolean> {
+    return this._setScriptInput(['text', id, value]);
+  }
+
+  /**
+   * Sets an input of the script that is a list of numbers. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @param value - The numbers
+   * @returns Promise of whether it was set
+   */
+  public async setScriptNumbers(id: string, value: ArrayLike<number>): Promise<boolean> {
+    return this._setScriptInput(['numbers', id, Float32Array.from(value)]);
+  }
+
+  /**
+   * Fires a trigger of the script. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @returns Promise of whether it was fired
+   */
+  public async fireScriptTrigger(id: string): Promise<boolean> {
+    return this._setScriptInput(['trigger', id]);
+  }
+
+  /**
+   * What an input of the running script is now, whoever set it. A color is a number, `0xRRGGBBAA`.
+   * To hear of what the script sets, listen to 'scriptInputChange'.
+   * @param id - ID of the input, as in the manifest
+   * @returns Promise of the value, undefined if the script that runs has no such input
+   */
+  public async scriptInput(id: string): Promise<ScriptInputValue | undefined> {
+    if (!this._created) return undefined;
+
+    return this._sendMessage('scriptInput', { id, instanceId: this._id });
+  }
+
+  private async _setScriptInput(input: ScriptInputCall): Promise<boolean> {
+    if (this._retired) return false;
+    if (!this._earlyScriptInputs) return this._sendMessage('setScriptInput', { input, instanceId: this._id });
+
+    this._earlyScriptInputs.push(input);
+
+    return true;
+  }
+
+  /*
+    Posts the first message of this facade, at the end of the turn that made it, with what was set
+    for a script in that turn: a file that is there already starts its script before the worker
+    reads another message. All else that is sent in that turn goes after it.
+  */
+  private async _open<T>(send: (scriptInputs: ScriptInputCall[]) => Promise<T>): Promise<T> {
+    let opened = (): void => {};
+
+    this._opening = new Promise((resolve) => {
+      opened = resolve;
+    });
+
+    await Promise.resolve();
+
+    const scriptInputs = this._earlyScriptInputs ?? [];
+
+    this._earlyScriptInputs = null;
+
+    try {
+      return send(scriptInputs);
+    } finally {
+      // It is posted, and only its answer is not there yet.
+      this._opening = null;
+      opened();
+    }
+  }
+
   public async setLayout(layout: Layout): Promise<void> {
     if (!this._created) return;
 
@@ -1265,6 +1411,16 @@ export class DotLottieWorker {
   }
 
   private async _sendMessage<T extends keyof MethodParamsMap>(
+    method: T,
+    params: MethodParamsMap[T],
+    transfer?: Transferable[],
+  ): Promise<MethodResultMap[T]> {
+    if (this._opening) await this._opening;
+
+    return this._post(method, params, transfer);
+  }
+
+  private async _post<T extends keyof MethodParamsMap>(
     method: T,
     params: MethodParamsMap[T],
     transfer?: Transferable[],

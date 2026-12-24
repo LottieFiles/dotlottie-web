@@ -57,6 +57,7 @@ test('load during worker creation sends the replacement after create', async () 
   try {
     const loading = player.load({ src: replacement });
 
+    await Promise.resolve();
     expect(postSpy.mock.calls.some(([message]) => message.method === 'load')).toBe(false);
     expect(createRequests).toHaveLength(1);
     createRequests.shift()?.();
@@ -148,6 +149,7 @@ describe('DotLottieWorker canvas adoption (React StrictMode pattern)', () => {
     const player = new DotLottieWorker({ canvas, src, autoplay: true });
 
     try {
+      await Promise.resolve();
       const createRequest = postSpy.mock.calls
         .map(([message]) => message as { method: string; params: { instanceId: string } })
         .find((message) => message.method === 'create');
@@ -169,6 +171,38 @@ describe('DotLottieWorker canvas adoption (React StrictMode pattern)', () => {
       await player.destroy();
       canvas.remove();
     }
+  });
+
+  test('what is called right after the constructor goes after its first message', async () => {
+    const canvas = createCanvas();
+    const postSpy = vi.spyOn(Worker.prototype, 'postMessage');
+    const first = new DotLottieWorker({ canvas, src, workerId: 'order' });
+
+    await vi.waitFor(() => expect(first.isLoaded).toBe(true), { timeout: 10000 });
+    postSpy.mockClear();
+
+    const second = new DotLottieWorker({ canvas, src, workerId: 'order' });
+
+    await second.play();
+
+    const methods = postSpy.mock.calls.map(([message]) => (message as { method: string }).method);
+
+    expect(methods.indexOf('load')).toBeGreaterThan(-1);
+    expect(methods.indexOf('load')).toBeLessThan(methods.indexOf('play'));
+    await second.destroy();
+    canvas.remove();
+
+    postSpy.mockClear();
+    const third = new DotLottieWorker({ canvas: new OffscreenCanvas(10, 10), src, workerId: 'order' });
+
+    await third.destroy();
+    const sent = postSpy.mock.calls.map(([message]) => message as { method: string; params: { instanceId?: string } });
+    const id = sent.find(({ method }) => method === 'create')?.params.instanceId;
+
+    expect(sent.filter(({ params }) => params.instanceId === id).map(({ method }) => method)).toEqual([
+      'create',
+      'destroy',
+    ]);
   });
 
   test('destroy() on a facade adopted mid-create leaves the adopter alive', async () => {
@@ -372,6 +406,8 @@ describe('DotLottieWorker relative src', () => {
     const postSpy = vi.spyOn(Worker.prototype, 'postMessage');
     const relative = new URL(src).pathname;
     const facade = new DotLottieWorker({ src: relative, canvas: createCanvas(), workerId: 'relative-src' });
+
+    await Promise.resolve();
 
     const postedSrcs = postSpy.mock.calls
       .map((call) => (call[0] as { params?: { config?: { src?: string } } }).params?.config?.src)
