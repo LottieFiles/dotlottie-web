@@ -112,13 +112,13 @@ export const Scripts = (): JSX.Element => {
           </dl>
         </section>
 
-        <nav aria-label="Demos" className="grid gap-4 mt-8 sm:grid-cols-2 lg:grid-cols-4">
+        <nav aria-label="Demos" className="grid gap-4 mt-8 sm:grid-cols-2 lg:grid-cols-5">
           {scriptDemos.map((one) => (
             <button
               key={one.id}
               type="button"
               aria-current={one === demo}
-              className={`overflow-hidden text-left rounded-xl bg-white/5 hover:bg-white/10 ring-2 ${
+              className={`flex flex-col overflow-hidden text-left rounded-xl bg-white/5 hover:bg-white/10 ring-2 ${
                 one === demo ? 'ring-[#00deb5]' : 'ring-transparent'
               }`}
               onClick={() => show(one.id)}

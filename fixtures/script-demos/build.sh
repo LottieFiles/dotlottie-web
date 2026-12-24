@@ -9,7 +9,7 @@ set -e
 examples=$(cd "${1:?the folder of the examples}" && pwd)
 cd "$(dirname "$0")"
 here=$(pwd)
-cp "$examples/../emberline.lottie" "$here/"
+cp "$examples/../emberline.lottie" "$examples/kickshift.lottie" "$here/"
 work=$(mktemp -d)
 mkdir "$work/w"
 for name in particles ink glide; do

@@ -23,6 +23,22 @@ export const scriptDemos: ScriptDemo[] = [
     ],
   },
   {
+    id: 'kickshift',
+    name: 'KickSHIFT',
+    tagline: 'Football with cars, up to three a side',
+    about:
+      'Another whole game: a quick match, a cup of four rounds and a garage, in three arenas that drive differently. The script draws the arenas and the cars in perspective, shape by shape. The ball, the skies and the effects are Lottie animations that it plays.',
+    controls: [
+      ['Arrows or WASD', 'Drive'],
+      ['Shift', 'Boost'],
+      ['Space', 'Jump, and again to flip'],
+      ['Z', 'Drift'],
+      ['C', 'Look at the ball, or straight ahead'],
+      ['Esc', 'Pause'],
+      ['Touch', 'All of it, with the buttons on the screen'],
+    ],
+  },
+  {
     id: 'particles',
     name: 'Particles',
     tagline: 'Two million, all moved on every frame',
