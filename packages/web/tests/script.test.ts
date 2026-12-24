@@ -451,6 +451,9 @@ describe.each([
     expect(await player.setScriptNumber('size', NaN)).toBe(false);
     expect(await player.setScriptColor('sky', 'blue')).toBe(false);
     expect(await player.setScriptChoice('level', -1)).toBe(false);
+
+    await player.destroy();
+    expect(await player.setScriptNumber('size', 1)).toBe(false);
   });
 
   test('hands a script what was set before it started', async () => {

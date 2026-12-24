@@ -6,7 +6,7 @@ import { CanvasResizeObserver } from '../resize-observer';
 import { type ScriptAudioCall, ScriptAudioPlayer } from '../script-audio';
 import { listenForScriptDevice } from '../script-device';
 import { type ScriptInputCall, scriptColor } from '../script-inputs';
-import { chooseScriptThreads, chooseScriptThreadsUrl, chosenScriptThreads } from '../script-threads';
+import { checkScriptThreads, checkScriptThreadsUrl, type ScriptThreads } from '../script-threads';
 import type {
   BezierPathSlotValue,
   ColorSlotValue,
@@ -99,9 +99,7 @@ function workerManager(): WorkerManager {
       worker.postMessage(createRpcRequest('setWasmUrl', { url: workerWasmUrl }));
     }
 
-    const threads = chosenScriptThreads();
-
-    if (threads.count || threads.url) worker.postMessage(createRpcRequest('setScriptThreads', threads));
+    if (workerScriptThreads) worker.postMessage(createRpcRequest('setScriptThreads', workerScriptThreads));
 
     workerFonts?.forEach((fontSource, fontName) => {
       worker.postMessage(createRpcRequest('registerFont', { fontName, fontSource }));
@@ -120,6 +118,7 @@ function createRpcRequest<T extends keyof MethodParamsMap>(method: T, params: Me
 }
 
 let workerWasmUrl = '';
+let workerScriptThreads: ScriptThreads | undefined;
 let workerFonts: Map<string, string | ArrayBuffer | Uint8Array> | undefined;
 
 const canvasRegistry = new Map<HTMLCanvasElement, CanvasRegistryEntry>();
@@ -1485,8 +1484,9 @@ export class DotLottieWorker {
    * @param count - The most threads to use
    */
   public static setScriptThreads(count: number): void {
-    chooseScriptThreads(count);
-    workerManager().broadcastMessage(createRpcRequest('setScriptThreads', chosenScriptThreads()));
+    checkScriptThreads(count);
+    workerScriptThreads = { ...workerScriptThreads, count };
+    workerManager().broadcastMessage(createRpcRequest('setScriptThreads', workerScriptThreads));
   }
 
   /**
@@ -1500,8 +1500,9 @@ export class DotLottieWorker {
    * @param url - URL pointing to the self-hosted file
    */
   public static setScriptThreadsUrl(url: string): void {
-    chooseScriptThreadsUrl(url, resolveUrl);
-    workerManager().broadcastMessage(createRpcRequest('setScriptThreads', chosenScriptThreads()));
+    checkScriptThreadsUrl(url);
+    workerScriptThreads = { ...workerScriptThreads, url: resolveUrl(url) };
+    workerManager().broadcastMessage(createRpcRequest('setScriptThreads', workerScriptThreads));
   }
 
   /**

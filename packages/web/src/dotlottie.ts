@@ -220,8 +220,8 @@ export class DotLottie {
 
   private _stopScriptDevice: (() => void) | null = null;
 
-  // What was set for a script before there is an engine, which keeps it from then on.
-  private _earlyScriptInputs: ScriptInputCall[] = [];
+  // What was set for a script before there is an engine, which keeps it from then on. null once destroyed.
+  private _earlyScriptInputs: ScriptInputCall[] | null = [];
 
   // A worker has none of its own.
   private _scriptAudio: ScriptAudio | null = typeof AudioContext === 'undefined' ? null : new ScriptAudioPlayer();
@@ -287,7 +287,7 @@ export class DotLottie {
         this._dotLottieCore.set_autoplay_scripts(config.autoplayScripts ?? true);
         this._dotLottieCore.set_script_audio(this._scriptAudio);
         this._captureInput = config.captureInput ?? false;
-        for (const input of this._earlyScriptInputs.splice(0)) setScriptInput(this._dotLottieCore, input);
+        for (const input of this._earlyScriptInputs?.splice(0) ?? []) setScriptInput(this._dotLottieCore, input);
 
         this._stateMachineId = config.stateMachineId ?? '';
         this._themeId = config.themeId ?? '';
@@ -1571,6 +1571,7 @@ export class DotLottie {
     const core = this._dotLottieCore;
 
     this._dotLottieCore = null;
+    this._earlyScriptInputs = null;
     this._context = null;
 
     if (core) {
@@ -1946,6 +1947,8 @@ export class DotLottie {
    */
   public applyScriptInput(input: ScriptInputCall): boolean {
     if (this._dotLottieCore) return setScriptInput(this._dotLottieCore, input);
+
+    if (!this._earlyScriptInputs) return false;
 
     this._earlyScriptInputs.push(input);
 

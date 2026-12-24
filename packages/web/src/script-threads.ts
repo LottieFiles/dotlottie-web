@@ -10,26 +10,29 @@ interface Engine {
   set_script_threads_url: (url: string) => void;
 }
 
+// For the players of this thread. Those in workers are told by DotLottieWorker, which has its own.
 const chosen: ScriptThreads = {};
 
-export function chooseScriptThreads(count: number): void {
+export function checkScriptThreads(count: number): void {
   if (!Number.isInteger(count) || count < 1) {
     throw new TypeError('setScriptThreads() expects a whole number of at least 1');
   }
-
-  chosen.count = count;
 }
 
-export function chooseScriptThreadsUrl(url: string, resolve = (it: string): string => it): void {
+export function checkScriptThreadsUrl(url: string): void {
   if (typeof url !== 'string' || url.trim() === '') {
     throw new TypeError('setScriptThreadsUrl() expects a non-empty URL string');
   }
-
-  chosen.url = resolve(url);
 }
 
-export function chosenScriptThreads(): ScriptThreads {
-  return chosen;
+export function chooseScriptThreads(count: number): void {
+  checkScriptThreads(count);
+  chosen.count = count;
+}
+
+export function chooseScriptThreadsUrl(url: string): void {
+  checkScriptThreadsUrl(url);
+  chosen.url = url;
 }
 
 /** Tells an engine, which is there once its WASM is loaded. */

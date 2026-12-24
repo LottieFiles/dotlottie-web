@@ -86,6 +86,29 @@ describe('threads of scripts', () => {
     }
   });
 
+  test('of DotLottie and of DotLottieWorker are set apart', async () => {
+    const posts = vi.spyOn(Worker.prototype, 'postMessage');
+    const settings = (): unknown[] =>
+      posts.mock.calls
+        .map(([message]) => message as { method: string; params: unknown })
+        .filter(({ method }) => method === 'setScriptThreads')
+        .map(({ params }) => params);
+
+    DotLottie.setScriptThreadsUrl('/of-the-page.js');
+    let player = new DotLottieWorker({ canvas: createCanvas(), src, workerId: 'apart-1' });
+
+    await vi.waitFor(async () => expect(await player.scriptInput('answered')).toBeGreaterThan(0), { timeout: 9000 });
+    await player.destroy();
+    expect(settings()).toEqual([]);
+
+    DotLottie.setScriptThreadsUrl(threadsUrl);
+    DotLottieWorker.setScriptThreads(1);
+    player = new DotLottieWorker({ canvas: createCanvas(), src, workerId: 'apart-2' });
+    await player.destroy();
+    expect(settings()).not.toEqual([]);
+    for (const params of settings()) expect(params).toEqual({ count: 1 });
+  });
+
   test('come from the address that is set, and are no more than that', async () => {
     DotLottie.setScriptThreadsUrl(threadsUrl);
     DotLottie.setScriptThreads(2);
