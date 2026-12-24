@@ -73,6 +73,7 @@ export const dotlottieplayerwasm_pause: (a: number) => number;
 export const dotlottieplayerwasm_play: (a: number) => number;
 export const dotlottieplayerwasm_poll_event: (a: number) => any;
 export const dotlottieplayerwasm_poll_script_input: (a: number) => any;
+export const dotlottieplayerwasm_poll_script_log: (a: number) => [number, number];
 export const dotlottieplayerwasm_render: (a: number) => number;
 export const dotlottieplayerwasm_reset_current_loop_count: (a: number) => void;
 export const dotlottieplayerwasm_reset_slot: (a: number, b: number, c: number) => number;
@@ -138,6 +139,7 @@ export const dotlottieplayerwasm_set_script_color: (a: number, b: number, c: num
 export const dotlottieplayerwasm_set_script_number: (a: number, b: number, c: number, d: number) => number;
 export const dotlottieplayerwasm_set_script_number_at: (a: number, b: number, c: number) => number;
 export const dotlottieplayerwasm_set_script_numbers: (a: number, b: number, c: number, d: number, e: number) => number;
+export const dotlottieplayerwasm_set_script_seed: (a: number, b: number) => void;
 export const dotlottieplayerwasm_set_script_text: (a: number, b: number, c: number, d: number, e: number) => number;
 export const dotlottieplayerwasm_set_segment: (a: number, b: number, c: number) => number;
 export const dotlottieplayerwasm_set_slot_str: (a: number, b: number, c: number, d: number, e: number) => number;

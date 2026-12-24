@@ -478,6 +478,21 @@ export class DotLottiePlayerWasm {
         return ret;
     }
     /**
+     * The next line that a script logged, for who builds it. Call this after each `tick`, and
+     * after a script is loaded, until it answers `undefined`. The last 256 lines are kept, also
+     * when the script failed or was unloaded.
+     * @returns {string | undefined}
+     */
+    poll_script_log() {
+        const ret = wasm.dotlottieplayerwasm_poll_script_log(this.__wbg_ptr);
+        let v1;
+        if (ret[0] !== 0) {
+            v1 = getStringFromWasm0(ret[0], ret[1]);
+            wasm.__wbindgen_free_command_export(ret[0], ret[1] * 1, 1);
+        }
+        return v1;
+    }
+    /**
      * Render the current frame without advancing time.
      * @returns {boolean}
      */
@@ -889,6 +904,14 @@ export class DotLottiePlayerWasm {
         }
         const ret = wasm.dotlottieplayerwasm_set_script_numbers(this.__wbg_ptr, ptr0, len0, ptr1, len1);
         return ret !== 0;
+    }
+    /**
+     * Has the scripts that are loaded from now on start their random numbers from `seed`, so
+     * as to have the same run again. Without this it is another number for each.
+     * @param {number} seed
+     */
+    set_script_seed(seed) {
+        wasm.dotlottieplayerwasm_set_script_seed(this.__wbg_ptr, seed);
     }
     /**
      * Sets one that is a text.
@@ -1807,6 +1830,10 @@ function __wbg_get_imports() {
             const ret = arg0.getShaderParameter(arg1, arg2 >>> 0);
             return ret;
         },
+        __wbg_getTimezoneOffset_87127d92c2c117e9: function(arg0) {
+            const ret = arg0.getTimezoneOffset();
+            return ret;
+        },
         __wbg_getUniformBlockIndex_0742ae35f926850a: function(arg0, arg1, arg2, arg3) {
             const ret = arg0.getUniformBlockIndex(arg1, getStringFromWasm0(arg2, arg3));
             return ret;
@@ -1921,6 +1948,10 @@ function __wbg_get_imports() {
             const ret = new Array();
             return ret;
         },
+        __wbg_new_3e95cd7386bb9a6c: function(arg0) {
+            const ret = new Date(arg0);
+            return ret;
+        },
         __wbg_new_3e991e7817fac72d: function() { return handleError(function (arg0) {
             const ret = new WebAssembly.Memory(arg0);
             return ret;
@@ -1981,6 +2012,10 @@ function __wbg_get_imports() {
             const ret = Atomics.notify(arg0, arg1 >>> 0);
             return ret;
         }, arguments); },
+        __wbg_now_463ac581d2fc7ea3: function() {
+            const ret = Date.now();
+            return ret;
+        },
         __wbg_of_027eb15371aac932: function(arg0) {
             const ret = Array.of(arg0);
             return ret;
@@ -2010,6 +2045,10 @@ function __wbg_get_imports() {
         },
         __wbg_push_c9f4893fc209f768: function(arg0, arg1) {
             const ret = arg0.push(arg1);
+            return ret;
+        },
+        __wbg_random_df36b90cd78a7d54: function() {
+            const ret = Math.random();
             return ret;
         },
         __wbg_remove_0afd156405443f31: function() { return handleError(function (arg0, arg1) {

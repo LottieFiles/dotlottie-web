@@ -157,6 +157,12 @@ export class DotLottiePlayerWasm {
    */
   poll_script_input(): { id: string; value: ScriptInput } | null;
   /**
+   * The next line that a script logged, for who builds it. Call this after each `tick`, and
+   * after a script is loaded, until it answers `undefined`. The last 256 lines are kept, also
+   * when the script failed or was unloaded.
+   */
+  poll_script_log(): string | undefined;
+  /**
    * Render the current frame without advancing time.
    */
   render(): boolean;
@@ -302,6 +308,11 @@ export class DotLottiePlayerWasm {
    * Sets one that is a list of numbers.
    */
   set_script_numbers(id: string, value: Float32Array | number[]): boolean;
+  /**
+   * Has the scripts that are loaded from now on start their random numbers from `seed`, so
+   * as to have the same run again. Without this it is another number for each.
+   */
+  set_script_seed(seed: number): void;
   /**
    * Sets one that is a text.
    */
@@ -542,6 +553,7 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_play: (a: number) => number;
   readonly dotlottieplayerwasm_poll_event: (a: number) => any;
   readonly dotlottieplayerwasm_poll_script_input: (a: number) => any;
+  readonly dotlottieplayerwasm_poll_script_log: (a: number) => [number, number];
   readonly dotlottieplayerwasm_render: (a: number) => number;
   readonly dotlottieplayerwasm_reset_current_loop_count: (a: number) => void;
   readonly dotlottieplayerwasm_reset_slot: (a: number, b: number, c: number) => number;
@@ -607,6 +619,7 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_set_script_number: (a: number, b: number, c: number, d: number) => number;
   readonly dotlottieplayerwasm_set_script_number_at: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_set_script_numbers: (a: number, b: number, c: number, d: number, e: number) => number;
+  readonly dotlottieplayerwasm_set_script_seed: (a: number, b: number) => void;
   readonly dotlottieplayerwasm_set_script_text: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly dotlottieplayerwasm_set_segment: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_set_slot_str: (a: number, b: number, c: number, d: number, e: number) => number;

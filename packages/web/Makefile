@@ -31,7 +31,8 @@ WASM_MAX_MEMORY ?= 2147483648
 WASM_MANIFEST := $(DOTLOTTIE_RS_CRATE)/Cargo.toml
 WASM_ARTIFACT := $(DOTLOTTIE_RS_CRATE)/target/$(WASM_TARGET)/release/dotlottie_rs.wasm
 WASM_LOCKFILE := $(DOTLOTTIE_RS_CRATE)/Cargo.lock
-WASM_RUSTFLAGS := -C target-feature=+bulk-memory
+# What panics say has the paths of the source in it: not with the name of who builds it.
+WASM_RUSTFLAGS := -C target-feature=+bulk-memory --remap-path-prefix=$(HOME)=home
 WASM_OPT_FLAGS := --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals
 
 # Release profile for the engine build. No strip: wasm-bindgen reads the
