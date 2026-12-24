@@ -5,7 +5,6 @@ export const _ZNSt3__212__next_primeEm: (a: number) => number;
 export const _ZNSt3__25mutex4lockEv: (a: number) => void;
 export const _ZNSt3__25mutexD1Ev: (a: number) => number;
 export const _ZdaPvm: (a: number, b: number) => void;
-export const free: (a: number) => void;
 export const __assert_fail: (a: number, b: number, c: number, d: number) => void;
 export const __cxa_atexit: (a: number, b: number, c: number) => number;
 export const __cxa_pure_virtual: () => void;
@@ -203,6 +202,7 @@ export const strdup: (a: number) => number;
 export const tolower: (a: number) => number;
 export const atoi: (a: number) => number;
 export const calloc: (a: number, b: number) => number;
+export const free: (a: number) => void;
 export const isdigit: (a: number) => number;
 export const isspace: (a: number) => number;
 export const malloc: (a: number) => number;
@@ -218,17 +218,17 @@ export const strstr: (a: number, b: number) => number;
 export const strtol: (a: number, b: number, c: number) => number;
 export const strtoul: (a: number, b: number, c: number) => number;
 export const tinyrlibc_itoa: (a: bigint, b: number, c: number, d: number) => number;
-export const tinyrlibc_utoa: (a: bigint, b: number, c: number, d: number) => number;
 export const tinyrlibc_rand_r: (a: number) => number;
-export const _ZNSt3__25mutex6unlockEv: (a: number) => void;
+export const tinyrlibc_utoa: (a: bigint, b: number, c: number, d: number) => number;
 export const _ZdlPvm: (a: number, b: number) => void;
+export const _ZNSt3__25mutex6unlockEv: (a: number) => void;
 export const __cxa_thread_atexit: (a: number, b: number, c: number) => number;
-export const wasm_bindgen_628bda27c0055e4f___convert__closures_____invoke___wasm_bindgen_628bda27c0055e4f___JsValue______true_: (
+export const wasm_bindgen_ba4d83b3d2343d57___convert__closures_____invoke___wasm_bindgen_ba4d83b3d2343d57___JsValue______true_: (
   a: number,
   b: number,
   c: any,
 ) => void;
-export const wasm_bindgen_628bda27c0055e4f___convert__closures_____invoke___i32__true_: (
+export const wasm_bindgen_ba4d83b3d2343d57___convert__closures_____invoke___i32__true_: (
   a: number,
   b: number,
 ) => number;

@@ -475,7 +475,6 @@ export interface InitOutput {
   readonly _ZNSt3__25mutex4lockEv: (a: number) => void;
   readonly _ZNSt3__25mutexD1Ev: (a: number) => number;
   readonly _ZdaPvm: (a: number, b: number) => void;
-  readonly free: (a: number) => void;
   readonly __assert_fail: (a: number, b: number, c: number, d: number) => void;
   readonly __cxa_atexit: (a: number, b: number, c: number) => number;
   readonly __cxa_pure_virtual: () => void;
@@ -767,6 +766,7 @@ export interface InitOutput {
   readonly tolower: (a: number) => number;
   readonly atoi: (a: number) => number;
   readonly calloc: (a: number, b: number) => number;
+  readonly free: (a: number) => void;
   readonly isdigit: (a: number) => number;
   readonly isspace: (a: number) => number;
   readonly malloc: (a: number) => number;
@@ -782,17 +782,17 @@ export interface InitOutput {
   readonly strtol: (a: number, b: number, c: number) => number;
   readonly strtoul: (a: number, b: number, c: number) => number;
   readonly tinyrlibc_itoa: (a: bigint, b: number, c: number, d: number) => number;
-  readonly tinyrlibc_utoa: (a: bigint, b: number, c: number, d: number) => number;
   readonly tinyrlibc_rand_r: (a: number) => number;
-  readonly _ZNSt3__25mutex6unlockEv: (a: number) => void;
+  readonly tinyrlibc_utoa: (a: bigint, b: number, c: number, d: number) => number;
   readonly _ZdlPvm: (a: number, b: number) => void;
+  readonly _ZNSt3__25mutex6unlockEv: (a: number) => void;
   readonly __cxa_thread_atexit: (a: number, b: number, c: number) => number;
-  readonly wasm_bindgen_628bda27c0055e4f___convert__closures_____invoke___wasm_bindgen_628bda27c0055e4f___JsValue______true_: (
+  readonly wasm_bindgen_ba4d83b3d2343d57___convert__closures_____invoke___wasm_bindgen_ba4d83b3d2343d57___JsValue______true_: (
     a: number,
     b: number,
     c: any,
   ) => void;
-  readonly wasm_bindgen_628bda27c0055e4f___convert__closures_____invoke___i32__true_: (a: number, b: number) => number;
+  readonly wasm_bindgen_ba4d83b3d2343d57___convert__closures_____invoke___i32__true_: (a: number, b: number) => number;
   readonly __wbindgen_malloc_command_export: (a: number, b: number) => number;
   readonly __wbindgen_realloc_command_export: (a: number, b: number, c: number, d: number) => number;
   readonly __wbindgen_free_command_export: (a: number, b: number, c: number) => void;
