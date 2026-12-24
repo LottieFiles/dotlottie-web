@@ -3,6 +3,11 @@
 # `make script-examples` first, then here:
 #
 #   ./build.sh ../../../dotlottie-rs/release/script-examples
+#
+# emberline.lottie is from dotlottie-script/emberline, but not as its build.sh makes it: that is for
+# the contract that is there now, where a gradient takes its stops as one list. The player that is
+# here takes two, so in game/src/stops.rs it had `gradient.set_stops(&offsets, &colors)`. Once the
+# player is of the new contract, build.sh makes the file.
 set -e
 examples=$(cd "${1:?the folder of the examples}" && pwd)
 cd "$(dirname "$0")"
