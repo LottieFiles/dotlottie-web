@@ -19,6 +19,9 @@ export interface ScriptAudio {
   end(): void;
 }
 
+/** What an input of a script is. */
+export type ScriptInput = number | boolean | string | Float32Array;
+
 export class DotLottiePlayerWasm {
   free(): void;
   [Symbol.dispose](): void;
@@ -49,6 +52,10 @@ export class DotLottiePlayerWasm {
   current_marker(): string | undefined;
   duration(): number;
   emit_on_loop(): void;
+  /**
+   * Fires one that is a trigger.
+   */
+  fire_script_trigger(id: string): boolean;
   /**
    * Get all slot IDs as a JS array.
    */
@@ -144,6 +151,12 @@ export class DotLottiePlayerWasm {
    */
   poll_event(): any;
   /**
+   * The next input that the script has set or fired, and what it is now. Call this after
+   * each `tick` until it answers `null`. Triggers come last, so that all that was set along
+   * with them is known; their value is how often they were fired.
+   */
+  poll_script_input(): { id: string; value: ScriptInput } | null;
+  /**
    * Render the current frame without advancing time.
    */
   render(): boolean;
@@ -157,10 +170,6 @@ export class DotLottiePlayerWasm {
    */
   reset_slots(): boolean;
   reset_theme(): boolean;
-  /**
-   * Why the last script was not loaded, or was stopped. The animation plays on.
-   */
-  script_error(): string | undefined;
   /**
    * Hands the script something that happened, for its next `update`, which is in the
    * next `tick`. Without a script that asks for input this does nothing. `false` if
@@ -177,7 +186,7 @@ export class DotLottiePlayerWasm {
    * - `pressure`: 0 to 1
    * - `age`: how many seconds before the next `tick` it happened, or 0
    */
-  script_input(
+  script_device_event(
     kind: number,
     modifiers: number,
     pointer: number,
@@ -189,6 +198,21 @@ export class DotLottiePlayerWasm {
     pressure: number,
     age: number,
   ): boolean;
+  /**
+   * Why the last script was not loaded, or was stopped. The animation plays on.
+   */
+  script_error(): string | undefined;
+  /**
+   * What an input of the script that runs is now, whoever set it: a number, a boolean, a
+   * string or a `Float32Array`. Of a trigger, how often the script fired it since that was
+   * last polled.
+   */
+  script_input(id: string): ScriptInput | undefined;
+  /**
+   * Where an input of the script that runs is in its list, for
+   * [`Self::set_script_number_at`].
+   */
+  script_input_index(id: string): number | undefined;
   segment_end(): number;
   segment_start(): number;
   /**
@@ -252,6 +276,36 @@ export class DotLottiePlayerWasm {
    * they are not heard.
    */
   set_script_audio(audio?: ScriptAudio | null): void;
+  /**
+   * Sets one that is a boolean.
+   */
+  set_script_boolean(id: string, value: boolean): boolean;
+  /**
+   * Sets one that is a choice, to the `value` of one of its options.
+   */
+  set_script_choice(id: string, value: number): boolean;
+  /**
+   * Sets one that is a color, `0xRRGGBBAA`.
+   */
+  set_script_color(id: string, value: number): boolean;
+  /**
+   * Sets an input of the script that is a number.
+   */
+  set_script_number(id: string, value: number): boolean;
+  /**
+   * Sets a number by the index of the input: to set hundreds of them each frame that is
+   * several times as fast, as no id is handed over and looked up. A list of numbers is
+   * faster still.
+   */
+  set_script_number_at(index: number, value: number): boolean;
+  /**
+   * Sets one that is a list of numbers.
+   */
+  set_script_numbers(id: string, value: Float32Array | number[]): boolean;
+  /**
+   * Sets one that is a text.
+   */
+  set_script_text(id: string, value: string): boolean;
   set_segment(start: number, end: number): boolean;
   /**
    * Set a single slot by ID from a JSON value string.
@@ -399,6 +453,20 @@ export enum Status {
  */
 export function register_font(name: string, data: Uint8Array | number[]): boolean;
 
+/**
+ * Has the scripts of all players of this thread run their jobs on at most `count` threads,
+ * with this one, and their workers on one less, but at least on one. Unless this is called
+ * it is as many as there are cores, up to 8.
+ */
+export function set_script_threads(count: number): void;
+
+/**
+ * Has the threads of scripts loaded from there: a copy of `threads.js` of this version. Else
+ * the player makes them of a `blob:`, which a page's `worker-src` may forbid. Those that it
+ * has are not started anew.
+ */
+export function set_script_threads_url(url: string): void;
+
 export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembly.Module;
 
 export interface InitOutput {
@@ -439,6 +507,7 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_current_marker: (a: number) => [number, number];
   readonly dotlottieplayerwasm_duration: (a: number) => number;
   readonly dotlottieplayerwasm_emit_on_loop: (a: number) => void;
+  readonly dotlottieplayerwasm_fire_script_trigger: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_get_slot_ids: (a: number) => any;
   readonly dotlottieplayerwasm_get_slot_str: (a: number, b: number, c: number) => [number, number];
   readonly dotlottieplayerwasm_get_slot_type: (a: number, b: number, c: number) => [number, number];
@@ -473,13 +542,13 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_pause: (a: number) => number;
   readonly dotlottieplayerwasm_play: (a: number) => number;
   readonly dotlottieplayerwasm_poll_event: (a: number) => any;
+  readonly dotlottieplayerwasm_poll_script_input: (a: number) => any;
   readonly dotlottieplayerwasm_render: (a: number) => number;
   readonly dotlottieplayerwasm_reset_current_loop_count: (a: number) => void;
   readonly dotlottieplayerwasm_reset_slot: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_reset_slots: (a: number) => number;
   readonly dotlottieplayerwasm_reset_theme: (a: number) => number;
-  readonly dotlottieplayerwasm_script_error: (a: number) => [number, number];
-  readonly dotlottieplayerwasm_script_input: (
+  readonly dotlottieplayerwasm_script_device_event: (
     a: number,
     b: number,
     c: number,
@@ -492,6 +561,9 @@ export interface InitOutput {
     j: number,
     k: number,
   ) => number;
+  readonly dotlottieplayerwasm_script_error: (a: number) => [number, number];
+  readonly dotlottieplayerwasm_script_input: (a: number, b: number, c: number) => any;
+  readonly dotlottieplayerwasm_script_input_index: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_segment_end: (a: number) => number;
   readonly dotlottieplayerwasm_segment_start: (a: number) => number;
   readonly dotlottieplayerwasm_set_asset_resolver: (a: number, b: number) => void;
@@ -530,6 +602,13 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_set_quality: (a: number, b: number) => number;
   readonly dotlottieplayerwasm_set_scalar_slot: (a: number, b: number, c: number, d: number) => number;
   readonly dotlottieplayerwasm_set_script_audio: (a: number, b: number) => void;
+  readonly dotlottieplayerwasm_set_script_boolean: (a: number, b: number, c: number, d: number) => number;
+  readonly dotlottieplayerwasm_set_script_choice: (a: number, b: number, c: number, d: number) => number;
+  readonly dotlottieplayerwasm_set_script_color: (a: number, b: number, c: number, d: number) => number;
+  readonly dotlottieplayerwasm_set_script_number: (a: number, b: number, c: number, d: number) => number;
+  readonly dotlottieplayerwasm_set_script_number_at: (a: number, b: number, c: number) => number;
+  readonly dotlottieplayerwasm_set_script_numbers: (a: number, b: number, c: number, d: number, e: number) => number;
+  readonly dotlottieplayerwasm_set_script_text: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly dotlottieplayerwasm_set_segment: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_set_slot_str: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly dotlottieplayerwasm_set_slots_str: (a: number, b: number, c: number) => number;
@@ -681,6 +760,8 @@ export interface InitOutput {
   readonly rand: () => number;
   readonly register_font: (a: number, b: number, c: number, d: number) => number;
   readonly remainderf: (a: number, b: number) => number;
+  readonly set_script_threads: (a: number) => void;
+  readonly set_script_threads_url: (a: number, b: number) => void;
   readonly setjmp: (a: number) => number;
   readonly strdup: (a: number) => number;
   readonly tolower: (a: number) => number;
@@ -706,6 +787,11 @@ export interface InitOutput {
   readonly _ZNSt3__25mutex6unlockEv: (a: number) => void;
   readonly _ZdlPvm: (a: number, b: number) => void;
   readonly __cxa_thread_atexit: (a: number, b: number, c: number) => number;
+  readonly wasm_bindgen_628bda27c0055e4f___convert__closures_____invoke___wasm_bindgen_628bda27c0055e4f___JsValue______true_: (
+    a: number,
+    b: number,
+    c: any,
+  ) => void;
   readonly wasm_bindgen_628bda27c0055e4f___convert__closures_____invoke___i32__true_: (a: number, b: number) => number;
   readonly __wbindgen_malloc_command_export: (a: number, b: number) => number;
   readonly __wbindgen_realloc_command_export: (a: number, b: number, c: number, d: number) => number;

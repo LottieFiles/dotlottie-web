@@ -146,6 +146,17 @@ export class DotLottiePlayerWasm {
         wasm.dotlottieplayerwasm_emit_on_loop(this.__wbg_ptr);
     }
     /**
+     * Fires one that is a trigger.
+     * @param {string} id
+     * @returns {boolean}
+     */
+    fire_script_trigger(id) {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.dotlottieplayerwasm_fire_script_trigger(this.__wbg_ptr, ptr0, len0);
+        return ret !== 0;
+    }
+    /**
      * Get all slot IDs as a JS array.
      * @returns {any}
      */
@@ -457,6 +468,16 @@ export class DotLottiePlayerWasm {
         return ret;
     }
     /**
+     * The next input that the script has set or fired, and what it is now. Call this after
+     * each `tick` until it answers `null`. Triggers come last, so that all that was set along
+     * with them is known; their value is how often they were fired.
+     * @returns {{ id: string; value: ScriptInput } | null}
+     */
+    poll_script_input() {
+        const ret = wasm.dotlottieplayerwasm_poll_script_input(this.__wbg_ptr);
+        return ret;
+    }
+    /**
      * Render the current frame without advancing time.
      * @returns {boolean}
      */
@@ -494,19 +515,6 @@ export class DotLottiePlayerWasm {
         return ret !== 0;
     }
     /**
-     * Why the last script was not loaded, or was stopped. The animation plays on.
-     * @returns {string | undefined}
-     */
-    script_error() {
-        const ret = wasm.dotlottieplayerwasm_script_error(this.__wbg_ptr);
-        let v1;
-        if (ret[0] !== 0) {
-            v1 = getStringFromWasm0(ret[0], ret[1]);
-            wasm.__wbindgen_free_command_export(ret[0], ret[1] * 1, 1);
-        }
-        return v1;
-    }
-    /**
      * Hands the script something that happened, for its next `update`, which is in the
      * next `tick`. Without a script that asks for input this does nothing. `false` if
      * it is of no kind there is, or if one of its numbers is not finite.
@@ -533,9 +541,47 @@ export class DotLottiePlayerWasm {
      * @param {number} age
      * @returns {boolean}
      */
-    script_input(kind, modifiers, pointer, code, x, y, dx, dy, pressure, age) {
-        const ret = wasm.dotlottieplayerwasm_script_input(this.__wbg_ptr, kind, modifiers, pointer, code, x, y, dx, dy, pressure, age);
+    script_device_event(kind, modifiers, pointer, code, x, y, dx, dy, pressure, age) {
+        const ret = wasm.dotlottieplayerwasm_script_device_event(this.__wbg_ptr, kind, modifiers, pointer, code, x, y, dx, dy, pressure, age);
         return ret !== 0;
+    }
+    /**
+     * Why the last script was not loaded, or was stopped. The animation plays on.
+     * @returns {string | undefined}
+     */
+    script_error() {
+        const ret = wasm.dotlottieplayerwasm_script_error(this.__wbg_ptr);
+        let v1;
+        if (ret[0] !== 0) {
+            v1 = getStringFromWasm0(ret[0], ret[1]);
+            wasm.__wbindgen_free_command_export(ret[0], ret[1] * 1, 1);
+        }
+        return v1;
+    }
+    /**
+     * What an input of the script that runs is now, whoever set it: a number, a boolean, a
+     * string or a `Float32Array`. Of a trigger, how often the script fired it since that was
+     * last polled.
+     * @param {string} id
+     * @returns {ScriptInput | undefined}
+     */
+    script_input(id) {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.dotlottieplayerwasm_script_input(this.__wbg_ptr, ptr0, len0);
+        return ret;
+    }
+    /**
+     * Where an input of the script that runs is in its list, for
+     * [`Self::set_script_number_at`].
+     * @param {string} id
+     * @returns {number | undefined}
+     */
+    script_input_index(id) {
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.dotlottieplayerwasm_script_input_index(this.__wbg_ptr, ptr0, len0);
+        return ret === Number.MAX_SAFE_INTEGER ? undefined : ret;
     }
     /**
      * @returns {number}
@@ -758,6 +804,112 @@ export class DotLottiePlayerWasm {
      */
     set_script_audio(audio) {
         wasm.dotlottieplayerwasm_set_script_audio(this.__wbg_ptr, isLikeNone(audio) ? 0 : addToExternrefTable0(audio));
+    }
+    /**
+     * Sets one that is a boolean.
+     * @param {string} id
+     * @param {boolean} value
+     * @returns {boolean}
+     */
+    set_script_boolean(id, value) {
+        const val2 = +value;
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.dotlottieplayerwasm_set_script_boolean(this.__wbg_ptr, ptr0, len0, val2);
+        return ret !== 0;
+    }
+    /**
+     * Sets one that is a choice, to the `value` of one of its options.
+     * @param {string} id
+     * @param {number} value
+     * @returns {boolean}
+     */
+    set_script_choice(id, value) {
+        const val2 = +value;
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.dotlottieplayerwasm_set_script_choice(this.__wbg_ptr, ptr0, len0, val2);
+        return ret !== 0;
+    }
+    /**
+     * Sets one that is a color, `0xRRGGBBAA`.
+     * @param {string} id
+     * @param {number} value
+     * @returns {boolean}
+     */
+    set_script_color(id, value) {
+        const val2 = +value;
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.dotlottieplayerwasm_set_script_color(this.__wbg_ptr, ptr0, len0, val2);
+        return ret !== 0;
+    }
+    /**
+     * Sets an input of the script that is a number.
+     * @param {string} id
+     * @param {number} value
+     * @returns {boolean}
+     */
+    set_script_number(id, value) {
+        const val2 = +value;
+        const ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+        const len0 = WASM_VECTOR_LEN;
+        const ret = wasm.dotlottieplayerwasm_set_script_number(this.__wbg_ptr, ptr0, len0, val2);
+        return ret !== 0;
+    }
+    /**
+     * Sets a number by the index of the input: to set hundreds of them each frame that is
+     * several times as fast, as no id is handed over and looked up. A list of numbers is
+     * faster still.
+     * @param {number} index
+     * @param {number} value
+     * @returns {boolean}
+     */
+    set_script_number_at(index, value) {
+        const ret = wasm.dotlottieplayerwasm_set_script_number_at(this.__wbg_ptr, index, value);
+        return ret !== 0;
+    }
+    /**
+     * Sets one that is a list of numbers.
+     * @param {string} id
+     * @param {Float32Array | number[]} value
+     * @returns {boolean}
+     */
+    set_script_numbers(id, value) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passArrayF32ToWasm0(value, wasm.__wbindgen_malloc_command_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 4, 4); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.dotlottieplayerwasm_set_script_numbers(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        return ret !== 0;
+    }
+    /**
+     * Sets one that is a text.
+     * @param {string} id
+     * @param {string} value
+     * @returns {boolean}
+     */
+    set_script_text(id, value) {
+        let ptr0, len0, ptr1, len1;
+        try {
+            ptr0 = passStringToWasm0(id, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len0 = WASM_VECTOR_LEN;
+            ptr1 = passStringToWasm0(value, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+            len1 = WASM_VECTOR_LEN;
+        } catch (e) {
+            if (ptr1) { wasm.__wbindgen_free_command_export(ptr1, len1 * 1, 1); }
+            if (ptr0) { wasm.__wbindgen_free_command_export(ptr0, len0 * 1, 1); }
+            throw e;
+        }
+        const ret = wasm.dotlottieplayerwasm_set_script_text(this.__wbg_ptr, ptr0, len0, ptr1, len1);
+        return ret !== 0;
     }
     /**
      * @param {number} start
@@ -1321,6 +1473,28 @@ export function register_font(name, data) {
     const ret = wasm.register_font(ptr0, len0, ptr1, len1);
     return ret !== 0;
 }
+
+/**
+ * Has the scripts of all players of this thread run their jobs on at most `count` threads,
+ * with this one, and their workers on one less, but at least on one. Unless this is called
+ * it is as many as there are cores, up to 8.
+ * @param {number} count
+ */
+export function set_script_threads(count) {
+    wasm.set_script_threads(count);
+}
+
+/**
+ * Has the threads of scripts loaded from there: a copy of `threads.js` of this version. Else
+ * the player makes them of a `blob:`, which a page's `worker-src` may forbid. Those that it
+ * has are not started anew.
+ * @param {string} url
+ */
+export function set_script_threads_url(url) {
+    const ptr0 = passStringToWasm0(url, wasm.__wbindgen_malloc_command_export, wasm.__wbindgen_realloc_command_export);
+    const len0 = WASM_VECTOR_LEN;
+    wasm.set_script_threads_url(ptr0, len0);
+}
 function __wbg_get_imports() {
     const import0 = {
         __proto__: null,
@@ -1447,6 +1621,14 @@ function __wbg_get_imports() {
         },
         __wbg_buffer_0eaa216bac6b8749: function(arg0) {
             const ret = arg0.buffer;
+            return ret;
+        },
+        __wbg_buffer_aca05a93c046db1a: function(arg0) {
+            const ret = arg0.buffer;
+            return ret;
+        },
+        __wbg_byteLength_fa48f24814f5ef46: function(arg0) {
+            const ret = arg0.byteLength;
             return ret;
         },
         __wbg_call_40b008ba32f73991: function() { return handleError(function (arg0, arg1) {
@@ -1649,6 +1831,16 @@ function __wbg_get_imports() {
             const ret = arg0.grow(arg1 >>> 0);
             return ret;
         }, arguments); },
+        __wbg_instanceof_ArrayBuffer_12cdaa4161423e6b: function(arg0) {
+            let result;
+            try {
+                result = arg0 instanceof ArrayBuffer;
+            } catch (_) {
+                result = false;
+            }
+            const ret = result;
+            return ret;
+        },
         __wbg_instanceof_Error_74e3cca0c4a69161: function(arg0) {
             let result;
             try {
@@ -1701,6 +1893,10 @@ function __wbg_get_imports() {
             const ret = arg0.message;
             return ret;
         },
+        __wbg_new_0442fdf9d9e351d7: function(arg0) {
+            const ret = new BigInt64Array(arg0);
+            return ret;
+        },
         __wbg_new_13de428334042d26: function(arg0) {
             const ret = new Uint8Array(arg0);
             return ret;
@@ -1711,6 +1907,10 @@ function __wbg_get_imports() {
         }, arguments); },
         __wbg_new_1eadcf6827db58fd: function(arg0) {
             const ret = new SharedArrayBuffer(arg0 >>> 0);
+            return ret;
+        },
+        __wbg_new_22589e9be6cca455: function(arg0) {
+            const ret = new Float64Array(arg0);
             return ret;
         },
         __wbg_new_273fe0d336e61b94: function() { return handleError(function (arg0) {
@@ -1729,10 +1929,6 @@ function __wbg_get_imports() {
             const ret = new Blob(arg0);
             return ret;
         }, arguments); },
-        __wbg_new_9496855cbab7d0b0: function() { return handleError(function (arg0, arg1) {
-            const ret = new Worker(getStringFromWasm0(arg0, arg1));
-            return ret;
-        }, arguments); },
         __wbg_new_a2eeb1f991f36b47: function(arg0) {
             const ret = new Uint32Array(arg0);
             return ret;
@@ -1745,16 +1941,16 @@ function __wbg_get_imports() {
             const ret = new Object();
             return ret;
         },
+        __wbg_new_e7654ce1ad714384: function() { return handleError(function (arg0, arg1) {
+            const ret = new Worker(getStringFromWasm0(arg0, arg1));
+            return ret;
+        }, arguments); },
+        __wbg_new_from_slice_355c10c5d8f2addb: function(arg0, arg1) {
+            const ret = new Float32Array(getArrayF32FromWasm0(arg0, arg1));
+            return ret;
+        },
         __wbg_new_from_slice_b8daf545a41c6aa0: function(arg0, arg1) {
             const ret = new Uint8Array(getArrayU8FromWasm0(arg0, arg1));
-            return ret;
-        },
-        __wbg_new_with_byte_offset_856d64724b727521: function(arg0, arg1) {
-            const ret = new Float64Array(arg0, arg1 >>> 0);
-            return ret;
-        },
-        __wbg_new_with_byte_offset_a7896b5cc957f344: function(arg0, arg1) {
-            const ret = new BigInt64Array(arg0, arg1 >>> 0);
             return ret;
         },
         __wbg_new_with_byte_offset_and_length_3cd32055a417f095: function(arg0, arg1, arg2) {
@@ -1763,6 +1959,10 @@ function __wbg_get_imports() {
         },
         __wbg_new_with_byte_offset_and_length_d462c70bf9b35a75: function(arg0, arg1, arg2) {
             const ret = new Int32Array(arg0, arg1 >>> 0, arg2 >>> 0);
+            return ret;
+        },
+        __wbg_new_with_length_01b143a7e5dd5a3e: function(arg0) {
+            const ret = new Uint8Array(arg0 >>> 0);
             return ret;
         },
         __wbg_new_with_length_5c0c9043ebd9ec32: function(arg0) {
@@ -1799,7 +1999,10 @@ function __wbg_get_imports() {
             const ret = arg0.play(getArrayU32FromWasm0(arg1, arg2));
             return ret;
         }, arguments); },
-        __wbg_postMessage_18b22eade4ab3c10: function() { return handleError(function (arg0, arg1) {
+        __wbg_postMessage_63458e734a68dc1b: function() { return handleError(function (arg0, arg1, arg2) {
+            arg0.postMessage(arg1, arg2);
+        }, arguments); },
+        __wbg_postMessage_6c078f33913c59e4: function() { return handleError(function (arg0, arg1) {
             arg0.postMessage(arg1);
         }, arguments); },
         __wbg_prototypesetcall_13162965d1fe7aa3: function(arg0, arg1, arg2) {
@@ -1824,6 +2027,9 @@ function __wbg_get_imports() {
         __wbg_setVolume_78ea9b271e4af4bc: function() { return handleError(function (arg0, arg1) {
             arg0.setVolume(arg1);
         }, arguments); },
+        __wbg_set_118fefd528ab0a79: function(arg0, arg1, arg2) {
+            arg0.set(arg1, arg2 >>> 0);
+        },
         __wbg_set_2793479888329cb6: function() { return handleError(function (arg0, arg1, arg2) {
             const ret = Reflect.set(arg0, arg1, arg2);
             return ret;
@@ -1833,6 +2039,9 @@ function __wbg_get_imports() {
         },
         __wbg_set_currentTime_394068ede1cd71d4: function(arg0, arg1) {
             arg0.currentTime = arg1;
+        },
+        __wbg_set_feb3714f475485ba: function(arg0, arg1, arg2) {
+            arg0.set(getArrayU8FromWasm0(arg1, arg2));
         },
         __wbg_set_index_1f5f4a7566f05fa1: function(arg0, arg1, arg2) {
             arg0[arg1 >>> 0] = arg2;
@@ -1851,6 +2060,12 @@ function __wbg_get_imports() {
         },
         __wbg_set_muted_d288b35e5b608c31: function(arg0, arg1) {
             arg0.muted = arg1 !== 0;
+        },
+        __wbg_set_onerror_8fa5e4af11ef74dc: function(arg0, arg1) {
+            arg0.onerror = arg1;
+        },
+        __wbg_set_onmessage_118d8908c5f92509: function(arg0, arg1) {
+            arg0.onmessage = arg1;
         },
         __wbg_set_playbackRate_049427241cbd1b47: function(arg0, arg1) {
             arg0.playbackRate = arg1;
@@ -1914,7 +2129,7 @@ function __wbg_get_imports() {
             const ret = arg0.subarray(arg1 >>> 0, arg2 >>> 0);
             return ret;
         },
-        __wbg_terminate_31962c8149c98c85: function(arg0) {
+        __wbg_terminate_bca65a580dec46f0: function(arg0) {
             arg0.terminate();
         },
         __wbg_texImage2D_170b4cef4a56a388: function() { return handleError(function (arg0, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10) {
@@ -1959,21 +2174,26 @@ function __wbg_get_imports() {
             arg0.viewport(arg1, arg2, arg3, arg4);
         },
         __wbindgen_generic_0000000000000001: function(arg0, arg1) {
-            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [], shim_idx: 9, ret: I32, inner_ret: Some(I32) }, mutable: false }) -> Externref`.
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [Externref], shim_idx: 14, ret: Unit, inner_ret: Some(Unit) }, mutable: true }) -> Externref`.
+            const ret = makeMutClosure(arg0, arg1, wasm_bindgen_628bda27c0055e4f___convert__closures_____invoke___wasm_bindgen_628bda27c0055e4f___JsValue______true_);
+            return ret;
+        },
+        __wbindgen_generic_0000000000000002: function(arg0, arg1) {
+            // Cast intrinsic for `Closure(Closure { owned: true, function: Function { arguments: [], shim_idx: 12, ret: I32, inner_ret: Some(I32) }, mutable: false }) -> Externref`.
             const ret = makeClosure(arg0, arg1, wasm_bindgen_628bda27c0055e4f___convert__closures_____invoke___i32__true_);
             return ret;
         },
-        __wbindgen_generic_0000000000000002: function(arg0) {
+        __wbindgen_generic_0000000000000003: function(arg0) {
             // Cast intrinsic for `F64 -> Externref`.
             const ret = arg0;
             return ret;
         },
-        __wbindgen_generic_0000000000000003: function(arg0) {
+        __wbindgen_generic_0000000000000004: function(arg0) {
             // Cast intrinsic for `I64 -> Externref`.
             const ret = arg0;
             return ret;
         },
-        __wbindgen_generic_0000000000000004: function(arg0, arg1) {
+        __wbindgen_generic_0000000000000005: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);
             return ret;
@@ -1996,6 +2216,10 @@ function __wbg_get_imports() {
 function wasm_bindgen_628bda27c0055e4f___convert__closures_____invoke___i32__true_(arg0, arg1) {
     const ret = wasm.wasm_bindgen_628bda27c0055e4f___convert__closures_____invoke___i32__true_(arg0, arg1);
     return ret;
+}
+
+function wasm_bindgen_628bda27c0055e4f___convert__closures_____invoke___wasm_bindgen_628bda27c0055e4f___JsValue______true_(arg0, arg1, arg2) {
+    wasm.wasm_bindgen_628bda27c0055e4f___convert__closures_____invoke___wasm_bindgen_628bda27c0055e4f___JsValue______true_(arg0, arg1, arg2);
 }
 
 const DotLottiePlayerWasmFinalization = (typeof FinalizationRegistry === 'undefined')
@@ -2159,6 +2383,34 @@ function makeClosure(arg0, arg1, f) {
         try {
             return f(state.a, state.b, ...args);
         } finally {
+            real._wbg_cb_unref();
+        }
+    };
+    real._wbg_cb_unref = () => {
+        if (--state.cnt === 0) {
+            wasm.__wbindgen_destroy_closure_command_export(state.a, state.b);
+            state.a = 0;
+            CLOSURE_DTORS.unregister(state);
+        }
+    };
+    CLOSURE_DTORS.register(real, state, state);
+    return real;
+}
+
+function makeMutClosure(arg0, arg1, f) {
+    const state = { a: arg0, b: arg1, cnt: 1 };
+    const real = (...args) => {
+
+        // First up with a closure we increment the internal reference
+        // count. This ensures that the Rust closure environment won't
+        // be deallocated while we're invoking it.
+        state.cnt++;
+        const a = state.a;
+        state.a = 0;
+        try {
+            return f(a, state.b, ...args);
+        } finally {
+            state.a = a;
             real._wbg_cb_unref();
         }
     };

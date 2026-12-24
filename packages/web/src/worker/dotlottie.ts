@@ -4,7 +4,7 @@ import { EventManager } from '../event-manager';
 import { OffscreenObserver } from '../offscreen-observer';
 import { CanvasResizeObserver } from '../resize-observer';
 import { type ScriptAudioCall, ScriptAudioPlayer } from '../script-audio';
-import { listenForScriptInput } from '../script-input';
+import { listenForScriptDevice } from '../script-device';
 import type {
   BezierPathSlotValue,
   ColorSlotValue,
@@ -223,7 +223,7 @@ export class DotLottieWorker {
 
   private _captureInput = false;
 
-  private _stopScriptInput: (() => void) | null = null;
+  private _stopScriptDevice: (() => void) | null = null;
 
   private _scriptAudio: ScriptAudioPlayer | null = null;
 
@@ -1187,16 +1187,16 @@ export class DotLottieWorker {
     const result = await this._sendMessage('getDotLottieInstanceState', { instanceId: this._id });
 
     this._dotLottieInstanceState = result.state;
-    this._updateScriptInput();
+    this._updateScriptDevice();
   }
 
   /** Listens to the canvas while a script runs, and only then. */
-  private _updateScriptInput(): void {
+  private _updateScriptDevice(): void {
     if (!this._created || !this.isScriptRunning) {
       this._stopListeningForScript();
     } else if (IS_BROWSER && isHTMLCanvas(this._canvas)) {
-      this._stopScriptInput ??= listenForScriptInput(this._canvas, this._captureInput, (events) => {
-        this._sendMessage('addScriptInput', { events, instanceId: this._id }).catch(() => {});
+      this._stopScriptDevice ??= listenForScriptDevice(this._canvas, this._captureInput, (events) => {
+        this._sendMessage('addScriptDeviceEvents', { events, instanceId: this._id }).catch(() => {});
       });
     }
   }
@@ -1215,8 +1215,8 @@ export class DotLottieWorker {
   }
 
   private _stopListeningForScript(): void {
-    this._stopScriptInput?.();
-    this._stopScriptInput = null;
+    this._stopScriptDevice?.();
+    this._stopScriptDevice = null;
   }
 
   public markers(): Marker[] {

@@ -12,7 +12,12 @@ import { EventManager } from './event-manager';
 import { OffscreenObserver } from './offscreen-observer';
 import { CanvasResizeObserver } from './resize-observer';
 import { type ScriptAudio, ScriptAudioPlayer } from './script-audio';
-import { listenForScriptInput, releasedScriptInput, type ScriptInputEvent, scriptInputAge } from './script-input';
+import {
+  listenForScriptDevice,
+  releasedScriptDevice,
+  type ScriptDeviceEvent,
+  scriptDeviceEventAge,
+} from './script-device';
 import type {
   AssetResolver,
   BezierPath,
@@ -206,9 +211,9 @@ export class DotLottie {
   private _captureInput = false;
 
   // What happened since the last frame, for the script.
-  private _scriptInput: ScriptInputEvent[] = [];
+  private _scriptDeviceEvents: ScriptDeviceEvent[] = [];
 
-  private _stopScriptInput: (() => void) | null = null;
+  private _stopScriptDevice: (() => void) | null = null;
 
   // A worker has none of its own.
   private _scriptAudio: ScriptAudio | null = typeof AudioContext === 'undefined' ? null : new ScriptAudioPlayer();
@@ -692,9 +697,9 @@ export class DotLottie {
       this._draw();
 
       // What came while this was loaded was for the script before.
-      this._scriptInput = [];
+      this._scriptDeviceEvents = [];
       this._reportScriptError();
-      this._updateScriptInput();
+      this._updateScriptDevice();
 
       if (this._stateMachineId) {
         const smLoaded = this.stateMachineLoad(this._stateMachineId);
@@ -1191,8 +1196,8 @@ export class DotLottie {
   }
 
   private _cleanupCanvas(): void {
-    this._stopScriptInput?.();
-    this._stopScriptInput = null;
+    this._stopScriptDevice?.();
+    this._stopScriptDevice = null;
 
     if (this._canvas && IS_BROWSER && this._canvas instanceof HTMLCanvasElement) {
       OffscreenObserver.unobserve(this._canvas);
@@ -1222,7 +1227,7 @@ export class DotLottie {
       }
     }
 
-    this._updateScriptInput();
+    this._updateScriptDevice();
 
     if (this._canvas && this._dotLottieCore && this.isLoaded) {
       const resized = this._setupTarget(this._canvas.width, this._canvas.height);
@@ -1282,13 +1287,13 @@ export class DotLottie {
 
       const hadScript = this.isScriptRunning;
 
-      if (hadScript) this._sendScriptInput(this._dotLottieCore);
+      if (hadScript) this._sendScriptDeviceEvents(this._dotLottieCore);
 
       const advanced = this._isStateMachineRunning ? this._dotLottieCore.sm_tick(dt) : this._dotLottieCore.tick(dt);
 
       if (hadScript && !this.isScriptRunning) {
         this._reportScriptError();
-        this._updateScriptInput();
+        this._updateScriptDevice();
       }
 
       if (this._isStateMachineRunning) {
@@ -1583,7 +1588,7 @@ export class DotLottie {
     this._isFrozen = true;
 
     // It hears of nothing until it goes on, so what is held now may be let go by then.
-    if (this.isScriptRunning) this._scriptInput = [releasedScriptInput()];
+    if (this.isScriptRunning) this._scriptDeviceEvents = [releasedScriptDevice()];
 
     this._eventManager.dispatch({ type: 'freeze' });
   }
@@ -1812,7 +1817,7 @@ export class DotLottie {
     this._syncCanvasSize();
     this._setupTarget(this._canvas.width, this._canvas.height);
 
-    this._scriptInput = [];
+    this._scriptDeviceEvents = [];
 
     try {
       this._dotLottieCore.load_script(scriptId);
@@ -1840,7 +1845,7 @@ export class DotLottie {
   }
 
   private _onScriptChange(): void {
-    this._updateScriptInput();
+    this._updateScriptDevice();
     this._dotLottieCore?.render();
     this._drainPlayerEvents();
     this._draw();
@@ -1858,14 +1863,14 @@ export class DotLottie {
   }
 
   /** Listens to the canvas while a script runs, and only then. */
-  private _updateScriptInput(): void {
+  private _updateScriptDevice(): void {
     if (!this.isScriptRunning) {
-      this._stopScriptInput?.();
-      this._stopScriptInput = null;
-      this._scriptInput = [];
+      this._stopScriptDevice?.();
+      this._stopScriptDevice = null;
+      this._scriptDeviceEvents = [];
     } else if (IS_BROWSER && this._canvas instanceof HTMLCanvasElement) {
-      this._stopScriptInput ??= listenForScriptInput(this._canvas, this._captureInput, (events) =>
-        this.addScriptInput(events),
+      this._stopScriptDevice ??= listenForScriptDevice(this._canvas, this._captureInput, (events) =>
+        this.addScriptDeviceEvents(events),
       );
     }
   }
@@ -1875,8 +1880,8 @@ export class DotLottie {
    * Keeps what happened on the canvas for the script's next frame. For DotLottieWorker, whose canvas
    * is on the page.
    */
-  public addScriptInput(events: ScriptInputEvent[]): void {
-    if (this.isScriptRunning && !this._isFrozen) this._scriptInput.push(...events);
+  public addScriptDeviceEvents(events: ScriptDeviceEvent[]): void {
+    if (this.isScriptRunning && !this._isFrozen) this._scriptDeviceEvents.push(...events);
   }
 
   /**
@@ -1889,13 +1894,13 @@ export class DotLottie {
     this._dotLottieCore?.set_script_audio(audio);
   }
 
-  private _sendScriptInput(core: DotLottiePlayerWasm): void {
-    if (this._scriptInput.length === 0 || !this._canvas) return;
+  private _sendScriptDeviceEvents(core: DotLottiePlayerWasm): void {
+    if (this._scriptDeviceEvents.length === 0 || !this._canvas) return;
 
     const { height, width } = this._canvas;
 
-    for (const [kind, modifiers, pointer, code, x, y, dx, dy, pressure, time] of this._scriptInput) {
-      core.script_input(
+    for (const [kind, modifiers, pointer, code, x, y, dx, dy, pressure, time] of this._scriptDeviceEvents) {
+      core.script_device_event(
         kind,
         modifiers,
         pointer,
@@ -1905,11 +1910,11 @@ export class DotLottie {
         dx * width,
         dy * height,
         pressure,
-        scriptInputAge(time),
+        scriptDeviceEventAge(time),
       );
     }
 
-    this._scriptInput.length = 0;
+    this._scriptDeviceEvents.length = 0;
   }
 
   /**

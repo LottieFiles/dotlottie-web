@@ -37,6 +37,7 @@ export const dotlottieplayerwasm_current_loop_count: (a: number) => number;
 export const dotlottieplayerwasm_current_marker: (a: number) => [number, number];
 export const dotlottieplayerwasm_duration: (a: number) => number;
 export const dotlottieplayerwasm_emit_on_loop: (a: number) => void;
+export const dotlottieplayerwasm_fire_script_trigger: (a: number, b: number, c: number) => number;
 export const dotlottieplayerwasm_get_slot_ids: (a: number) => any;
 export const dotlottieplayerwasm_get_slot_str: (a: number, b: number, c: number) => [number, number];
 export const dotlottieplayerwasm_get_slot_type: (a: number, b: number, c: number) => [number, number];
@@ -71,13 +72,13 @@ export const dotlottieplayerwasm_new: () => number;
 export const dotlottieplayerwasm_pause: (a: number) => number;
 export const dotlottieplayerwasm_play: (a: number) => number;
 export const dotlottieplayerwasm_poll_event: (a: number) => any;
+export const dotlottieplayerwasm_poll_script_input: (a: number) => any;
 export const dotlottieplayerwasm_render: (a: number) => number;
 export const dotlottieplayerwasm_reset_current_loop_count: (a: number) => void;
 export const dotlottieplayerwasm_reset_slot: (a: number, b: number, c: number) => number;
 export const dotlottieplayerwasm_reset_slots: (a: number) => number;
 export const dotlottieplayerwasm_reset_theme: (a: number) => number;
-export const dotlottieplayerwasm_script_error: (a: number) => [number, number];
-export const dotlottieplayerwasm_script_input: (
+export const dotlottieplayerwasm_script_device_event: (
   a: number,
   b: number,
   c: number,
@@ -90,6 +91,9 @@ export const dotlottieplayerwasm_script_input: (
   j: number,
   k: number,
 ) => number;
+export const dotlottieplayerwasm_script_error: (a: number) => [number, number];
+export const dotlottieplayerwasm_script_input: (a: number, b: number, c: number) => any;
+export const dotlottieplayerwasm_script_input_index: (a: number, b: number, c: number) => number;
 export const dotlottieplayerwasm_segment_end: (a: number) => number;
 export const dotlottieplayerwasm_segment_start: (a: number) => number;
 export const dotlottieplayerwasm_set_asset_resolver: (a: number, b: number) => void;
@@ -128,6 +132,13 @@ export const dotlottieplayerwasm_set_position_slot: (a: number, b: number, c: nu
 export const dotlottieplayerwasm_set_quality: (a: number, b: number) => number;
 export const dotlottieplayerwasm_set_scalar_slot: (a: number, b: number, c: number, d: number) => number;
 export const dotlottieplayerwasm_set_script_audio: (a: number, b: number) => void;
+export const dotlottieplayerwasm_set_script_boolean: (a: number, b: number, c: number, d: number) => number;
+export const dotlottieplayerwasm_set_script_choice: (a: number, b: number, c: number, d: number) => number;
+export const dotlottieplayerwasm_set_script_color: (a: number, b: number, c: number, d: number) => number;
+export const dotlottieplayerwasm_set_script_number: (a: number, b: number, c: number, d: number) => number;
+export const dotlottieplayerwasm_set_script_number_at: (a: number, b: number, c: number) => number;
+export const dotlottieplayerwasm_set_script_numbers: (a: number, b: number, c: number, d: number, e: number) => number;
+export const dotlottieplayerwasm_set_script_text: (a: number, b: number, c: number, d: number, e: number) => number;
 export const dotlottieplayerwasm_set_segment: (a: number, b: number, c: number) => number;
 export const dotlottieplayerwasm_set_slot_str: (a: number, b: number, c: number, d: number, e: number) => number;
 export const dotlottieplayerwasm_set_slots_str: (a: number, b: number, c: number) => number;
@@ -279,6 +290,8 @@ export const nextafter: (a: number, b: number) => number;
 export const rand: () => number;
 export const register_font: (a: number, b: number, c: number, d: number) => number;
 export const remainderf: (a: number, b: number) => number;
+export const set_script_threads: (a: number) => void;
+export const set_script_threads_url: (a: number, b: number) => void;
 export const setjmp: (a: number) => number;
 export const strdup: (a: number) => number;
 export const tolower: (a: number) => number;
@@ -304,6 +317,11 @@ export const tinyrlibc_rand_r: (a: number) => number;
 export const _ZNSt3__25mutex6unlockEv: (a: number) => void;
 export const _ZdlPvm: (a: number, b: number) => void;
 export const __cxa_thread_atexit: (a: number, b: number, c: number) => number;
+export const wasm_bindgen_628bda27c0055e4f___convert__closures_____invoke___wasm_bindgen_628bda27c0055e4f___JsValue______true_: (
+  a: number,
+  b: number,
+  c: any,
+) => void;
 export const wasm_bindgen_628bda27c0055e4f___convert__closures_____invoke___i32__true_: (
   a: number,
   b: number,

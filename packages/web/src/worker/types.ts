@@ -28,7 +28,7 @@ import type {
   UnfreezeEvent,
 } from '../event-manager';
 import type { ScriptAudioCall } from '../script-audio';
-import type { ScriptInputEvent } from '../script-input';
+import type { ScriptDeviceEvent } from '../script-device';
 import type {
   BezierPathSlotValue,
   ColorSlotValue,
@@ -48,8 +48,8 @@ import type {
 import type { DotLottieInstanceState } from './dotlottie';
 
 export interface MethodParamsMap {
-  addScriptInput: {
-    events: ScriptInputEvent[];
+  addScriptDeviceEvents: {
+    events: ScriptDeviceEvent[];
     instanceId: string;
   };
   animationSize: {
@@ -376,7 +376,7 @@ export interface RpcRequest<T extends keyof MethodParamsMap> {
 export type AnyRpcRequest = { [K in keyof MethodParamsMap]: RpcRequest<K> }[keyof MethodParamsMap];
 
 export interface MethodResultMap {
-  addScriptInput: undefined;
+  addScriptDeviceEvents: undefined;
   animationSize: {
     height: number;
     width: number;

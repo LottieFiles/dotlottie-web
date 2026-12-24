@@ -29,7 +29,7 @@ static void play(dl_sound sound) {
 
 DL_UPDATE void update(float delta) {
   dl_maybe_event it;
-  for (uint32_t nth = 0; dl_input_event_at(nth, &it), it.is_some; nth++) {
+  for (uint32_t nth = 0; dl_device_event_at(nth, &it), it.is_some; nth++) {
     if (it.event.kind != DL_KEY_DOWN) continue;
     /* Those of the digits are from 30 on. */
     switch (it.event.code - 29) {

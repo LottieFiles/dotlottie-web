@@ -1,9 +1,9 @@
 /**
- * Something that happened on the canvas, as the core's `script_input` takes it, but for places and
+ * Something that happened on the canvas, as the core's `script_device_event` takes it, but for places and
  * distances, which are parts of the canvas from 0 to 1, and the time, in milliseconds since 1970:
  * neither depends on who asks, the page or a worker.
  */
-export type ScriptInputEvent = [
+export type ScriptDeviceEvent = [
   kind: number,
   modifiers: number,
   pointer: number,
@@ -68,12 +68,12 @@ function keyNumber(code: string): number | undefined {
 const sinceEpoch = (time: number): number => performance.timeOrigin + time;
 
 /** Nothing is held any more. */
-export function releasedScriptInput(): ScriptInputEvent {
+export function releasedScriptDevice(): ScriptDeviceEvent {
   return [BLUR, 0, 0, 0, 0, 0, 0, 0, 0, sinceEpoch(performance.now())];
 }
 
 /** How many seconds ago an event was. */
-export function scriptInputAge(time: number): number {
+export function scriptDeviceEventAge(time: number): number {
   return Math.max(0, sinceEpoch(performance.now()) - time) / 1000;
 }
 
@@ -82,10 +82,10 @@ export function scriptInputAge(time: number): number {
  * say that the page should not react as well: `captureInput` says so beforehand.
  * @returns What ends it, and leaves the canvas as it was
  */
-export function listenForScriptInput(
+export function listenForScriptDevice(
   canvas: HTMLCanvasElement,
   captureInput: boolean,
-  report: (events: ScriptInputEvent[]) => void,
+  report: (events: ScriptDeviceEvent[]) => void,
 ): () => void {
   const ending = new AbortController();
   const pointers = new Map<number, { buttons: number; x: number; y: number }>();
@@ -116,7 +116,7 @@ export function listenForScriptInput(
     // The mouse and a pen are 0, and every finger has a number of its own.
     const pointer = event.pointerType === 'touch' ? event.pointerId & 0xffff || 1 : 0;
     const last = pointers.get(pointer) ?? { ...placeOf(event, rect), buttons: 0 };
-    const events: ScriptInputEvent[] = [];
+    const events: ScriptDeviceEvent[] = [];
     const add = (from: PointerEvent, kind: number, code = 0): void => {
       const { x, y } = placeOf(from, rect);
 
@@ -245,7 +245,7 @@ export function listenForScriptInput(
 
   const onBlur = (): void => {
     heldKeys.clear();
-    report([releasedScriptInput()]);
+    report([releasedScriptDevice()]);
   };
 
   on(canvas, 'blur', onBlur);

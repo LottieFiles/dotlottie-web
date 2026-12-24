@@ -952,9 +952,9 @@ const commands: {
 
     instance.unloadScript();
   },
-  addScriptInput: (request) => {
+  addScriptDeviceEvents: (request) => {
     // What was sent as the instance was destroyed is of no use.
-    instancesMap.get(request.params.instanceId)?.addScriptInput(request.params.events);
+    instancesMap.get(request.params.instanceId)?.addScriptDeviceEvents(request.params.events);
   },
   repeatScriptAudio: (request) => {
     audioMap.get(request.params.instanceId)?.repeat();

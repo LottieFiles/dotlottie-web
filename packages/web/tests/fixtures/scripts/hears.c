@@ -19,7 +19,7 @@ DL_INIT void init(float width, float height) {
 
 DL_UPDATE void update(float delta) {
   dl_maybe_event it;
-  for (uint32_t nth = 0; dl_input_event_at(nth, &it), it.is_some; nth++) {
+  for (uint32_t nth = 0; dl_device_event_at(nth, &it), it.is_some; nth++) {
     switch (it.event.kind) {
       case 1: case 2: case 3:
         dl_node_set_position(square, it.event.x, it.event.y);
