@@ -5,12 +5,23 @@ import { useIsolation } from '../hooks/use-isolation';
 
 const threads = window.crossOriginIsolated ? Math.min(navigator.hardwareConcurrency, 8) : 1;
 
+// Quiet enough for who does not expect sound.
+const FIRST_LEVEL = 30;
+const LEVEL_KEY = 'scripts.volume';
+
+const keptLevel = (): number => {
+  const kept = Number.parseInt(window.localStorage.getItem(LEVEL_KEY) ?? '', 10);
+
+  return kept >= 0 && kept <= 100 ? kept : FIRST_LEVEL;
+};
+
 const demoOfUrl = (): string => new URLSearchParams(window.location.search).get('demo') ?? '';
 
 export const Scripts = (): JSX.Element => {
   const isSettled = useIsolation('scripts');
   const [id, setId] = useState(demoOfUrl);
   const [isMuted, setIsMuted] = useState(false);
+  const [level, setLevel] = useState(keptLevel);
   const [frames, setFrames] = useState(0);
   const [bytes, setBytes] = useState(0);
   const demo = scriptDemos.find((one) => one.id === id) ?? scriptDemos[0];
@@ -18,6 +29,12 @@ export const Scripts = (): JSX.Element => {
   const show = (next: string): void => {
     window.history.replaceState({}, '', `${window.location.pathname}?demo=${next}`);
     setId(next);
+  };
+
+  const turn = (to: number): void => {
+    setLevel(to);
+    setIsMuted(false);
+    window.localStorage.setItem(LEVEL_KEY, String(to));
   };
 
   const facts = [
@@ -37,11 +54,12 @@ export const Scripts = (): JSX.Element => {
 
         {isSettled ? (
           <DemoStage
-            isMuted={isMuted}
             name={demo.name}
             onFrames={setFrames}
             onSize={setBytes}
             src={scriptDemoUrl(demo.id)}
+            // Squared, as ears hear it: half of the slider then sounds half as loud.
+            volume={isMuted ? 0 : (level / 100) ** 2}
           />
         ) : (
           <div className="bg-black aspect-video rounded-2xl ring-1 ring-white/10" />
@@ -56,14 +74,26 @@ export const Scripts = (): JSX.Element => {
               </div>
             ))}
           </dl>
-          <button
-            type="button"
-            aria-pressed={isMuted}
-            className="px-4 py-2 text-sm font-bold text-white rounded-lg bg-white/10 hover:bg-white/20"
-            onClick={() => setIsMuted(!isMuted)}
-          >
-            {isMuted ? 'Sound is off' : 'Sound is on'}
-          </button>
+          <div className="flex items-center gap-4">
+            <label className="flex items-center gap-3 text-sm text-gray-400">
+              Volume
+              <input
+                type="range"
+                min={0}
+                max={100}
+                value={isMuted ? 0 : level}
+                className="w-32 accent-[#00deb5]"
+                onChange={(event) => turn(event.target.valueAsNumber)}
+              />
+            </label>
+            <button
+              type="button"
+              className="px-4 py-2 text-sm font-bold text-white rounded-lg bg-white/10 hover:bg-white/20"
+              onClick={() => setIsMuted(!isMuted)}
+            >
+              {isMuted ? 'Unmute' : 'Mute'}
+            </button>
+          </div>
         </div>
 
         <section className="flex flex-wrap justify-between gap-6 mt-6">

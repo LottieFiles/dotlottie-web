@@ -20,17 +20,18 @@ const isOnGpu = hasGpu();
 const Player = isOnGpu ? (DotLottieWebGL as unknown as typeof DotLottie) : DotLottie;
 
 interface DemoStageProps {
-  isMuted: boolean;
   name: string;
   onFrames: (perSecond: number) => void;
   onSize: (bytes: number) => void;
   src: string;
+  /** From 0 to 1, as the player takes it. */
+  volume: number;
 }
 
-export const DemoStage = ({ isMuted, name, onFrames, onSize, src }: DemoStageProps): JSX.Element => {
+export const DemoStage = ({ name, onFrames, onSize, src, volume }: DemoStageProps): JSX.Element => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<DotLottie | null>(null);
-  const muted = useRef(isMuted);
+  const loud = useRef(volume);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -52,12 +53,12 @@ export const DemoStage = ({ isMuted, name, onFrames, onSize, src }: DemoStagePro
           canvas: canvas.current,
           captureInput: true,
           data,
+          volume: loud.current,
           // By default it draws fewer pixels than the screen has, which the CPU needs.
           ...(isOnGpu && { renderConfig: { devicePixelRatio: window.devicePixelRatio } }),
         });
         made.addEventListener('scriptError', (event) => setError(String(event.error)));
         made.addEventListener('loadError', (event) => setError(String(event.error)));
-        made.setVolume(muted.current ? 0 : 1);
         player.current = made;
       })
       .catch((reason: unknown) => {
@@ -72,9 +73,9 @@ export const DemoStage = ({ isMuted, name, onFrames, onSize, src }: DemoStagePro
   }, [src, onSize]);
 
   useEffect(() => {
-    muted.current = isMuted;
-    player.current?.setVolume(isMuted ? 0 : 1);
-  }, [isMuted]);
+    loud.current = volume;
+    player.current?.setVolume(volume);
+  }, [volume]);
 
   // The player draws on this thread, so a frame that takes long is one that the page has less of.
   useEffect(() => {
