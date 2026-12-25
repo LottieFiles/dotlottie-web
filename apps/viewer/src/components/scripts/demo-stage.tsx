@@ -19,20 +19,40 @@ const hasGpu = (): boolean => {
 const isOnGpu = hasGpu();
 const Player = isOnGpu ? (DotLottieWebGL as unknown as typeof DotLottie) : DotLottie;
 
+/** What the last second was like. */
+export interface Pace {
+  /** Pixels of the canvas. */
+  canvas: [number, number];
+  frames: number;
+  /** How long the page worked for a frame, which tells more than frames that wait for the screen. */
+  milliseconds: number;
+}
+
+/** Pixels of the canvas to one of the page, if it has that part of those that it could have. */
+const density = (part: number): number => {
+  const screen = window.devicePixelRatio;
+
+  // The CPU gets fewer than the screen has, as it does by default.
+  return (isOnGpu ? screen : 1 + (screen - 1) * 0.75) * part;
+};
+
 interface DemoStageProps {
   id: string;
   name: string;
-  onFrames: (perSecond: number) => void;
+  onPace: (pace: Pace) => void;
   onSize: (bytes: number) => void;
+  /** How many of its pixels the canvas has across: 1 is all. */
+  part: number;
   src: string;
   /** From 0 to 1, as the player takes it. */
   volume: number;
 }
 
-export const DemoStage = ({ id: demo, name, onFrames, onSize, src, volume }: DemoStageProps): JSX.Element => {
+export const DemoStage = ({ id: demo, name, onPace, onSize, part, src, volume }: DemoStageProps): JSX.Element => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<DotLottie | null>(null);
   const loud = useRef(volume);
+  const fine = useRef(part);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -55,8 +75,7 @@ export const DemoStage = ({ id: demo, name, onFrames, onSize, src, volume }: Dem
           captureInput: true,
           data,
           volume: loud.current,
-          // By default it draws fewer pixels than the screen has, which the CPU needs.
-          ...(isOnGpu && { renderConfig: { devicePixelRatio: window.devicePixelRatio } }),
+          renderConfig: { devicePixelRatio: density(fine.current) },
         });
         // A script that has an input of this name gives what it is to be given the next time.
         const key = `scripts.save.${demo}`;
@@ -85,24 +104,49 @@ export const DemoStage = ({ id: demo, name, onFrames, onSize, src, volume }: Dem
     player.current?.setVolume(volume);
   }, [volume]);
 
+  useEffect(() => {
+    fine.current = part;
+    player.current?.setRenderConfig({ devicePixelRatio: density(part) });
+    player.current?.resize();
+  }, [part]);
+
   // The player draws on this thread, so a frame that takes long is one that the page has less of.
   useEffect(() => {
     let id = 0;
     let frames = 0;
+    let worked = 0;
+    let started = 0;
     let since = performance.now();
+    // This counts from before there is a player, so in a frame it is called first, and a message
+    // that it sends comes after all that the frame has to do.
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => {
+      worked += performance.now() - started;
+    };
     const count = (now: number): void => {
-      frames += 1;
       if (now - since >= 1000) {
-        onFrames(Math.round((frames * 1000) / (now - since)));
+        const { height = 0, width = 0 } = canvas.current ?? {};
+        onPace({
+          canvas: [width, height],
+          frames: Math.round((frames * 1000) / (now - since)),
+          milliseconds: worked / frames,
+        });
         frames = 0;
+        worked = 0;
         since = now;
       }
+      frames += 1;
+      started = performance.now();
+      port2.postMessage(null);
       id = requestAnimationFrame(count);
     };
     id = requestAnimationFrame(count);
 
-    return () => cancelAnimationFrame(id);
-  }, [onFrames]);
+    return () => {
+      cancelAnimationFrame(id);
+      port1.close();
+    };
+  }, [onPace]);
 
   return (
     <div className="relative overflow-hidden bg-black aspect-video rounded-2xl ring-1 ring-white/10">

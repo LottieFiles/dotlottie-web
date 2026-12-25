@@ -1,5 +1,5 @@
 import { type JSX, useState } from 'react';
-import { DemoStage } from '../components/scripts/demo-stage';
+import { DemoStage, type Pace } from '../components/scripts/demo-stage';
 import { scriptDemoPoster, scriptDemos, scriptDemoUrl } from '../data/script-demos';
 import { useIsolation } from '../hooks/use-isolation';
 
@@ -15,6 +15,13 @@ const keptLevel = (): number => {
   return kept >= 0 && kept <= 100 ? kept : FIRST_LEVEL;
 };
 
+// How many of its pixels the canvas has across.
+const parts: Array<[string, number]> = [
+  ['Full', 1],
+  ['Half', 0.5],
+  ['Quarter', 0.25],
+];
+
 const demoOfUrl = (): string => new URLSearchParams(window.location.search).get('demo') ?? '';
 
 export const Scripts = (): JSX.Element => {
@@ -22,7 +29,8 @@ export const Scripts = (): JSX.Element => {
   const [id, setId] = useState(demoOfUrl);
   const [isMuted, setIsMuted] = useState(false);
   const [level, setLevel] = useState(keptLevel);
-  const [frames, setFrames] = useState(0);
+  const [pace, setPace] = useState<Pace>();
+  const [part, setPart] = useState(1);
   const [bytes, setBytes] = useState(0);
   const demo = scriptDemos.find((one) => one.id === id) ?? scriptDemos[0];
 
@@ -38,7 +46,9 @@ export const Scripts = (): JSX.Element => {
   };
 
   const facts = [
-    { name: 'Frames a second', value: frames || '–' },
+    { name: 'Milliseconds a frame', value: pace ? pace.milliseconds.toFixed(1) : '–' },
+    { name: 'Frames a second', value: pace?.frames ?? '–' },
+    { name: 'Canvas', value: pace ? pace.canvas.join(' × ') : '–' },
     { name: threads === 1 ? 'Thread' : 'Threads', value: threads },
     { name: 'The whole .lottie', value: bytes ? `${Math.round(bytes / 1000)} KB` : '–' },
   ];
@@ -56,8 +66,9 @@ export const Scripts = (): JSX.Element => {
           <DemoStage
             id={demo.id}
             name={demo.name}
-            onFrames={setFrames}
+            onPace={setPace}
             onSize={setBytes}
+            part={part}
             src={scriptDemoUrl(demo.id)}
             // Squared, as ears hear it: half of the slider then sounds half as loud.
             volume={isMuted ? 0 : (level / 100) ** 2}
@@ -75,7 +86,23 @@ export const Scripts = (): JSX.Element => {
               </div>
             ))}
           </dl>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+            <fieldset className="flex items-center gap-1">
+              <legend className="float-left mr-2 text-sm text-gray-400">Canvas pixels</legend>
+              {parts.map(([title, of]) => (
+                <button
+                  key={title}
+                  type="button"
+                  aria-pressed={part === of}
+                  className={`px-3 py-2 text-sm font-bold rounded-lg ${
+                    part === of ? 'bg-[#00deb5] text-gray-950' : 'text-white bg-white/10 hover:bg-white/20'
+                  }`}
+                  onClick={() => setPart(of)}
+                >
+                  {title}
+                </button>
+              ))}
+            </fieldset>
             <label className="flex items-center gap-3 text-sm text-gray-400">
               Volume
               <input

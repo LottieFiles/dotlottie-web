@@ -42,7 +42,8 @@ export const scriptDemos: ScriptDemo[] = [
     id: 'particles',
     name: 'Particles',
     tagline: 'Two million, all moved on every frame',
-    about: 'Two million particles, or as many as your machine can move 60 times a second.',
+    about:
+      'Two million particles, or as many as your machine can move 60 times a second. The picture has no more pixels than the canvas: give that fewer, and see how many milliseconds a frame takes.',
     controls: [
       ['Hold the pointer', 'Pull them'],
       ['Space', 'Next shape'],
@@ -53,7 +54,8 @@ export const scriptDemos: ScriptDemo[] = [
     id: 'ink',
     name: 'Ink',
     tagline: 'A fluid simulation that you can draw on',
-    about: 'The fluid and its color are worked out anew on every frame. Every drop plays a note.',
+    about:
+      'The fluid and its color are worked out anew on every frame, as finely as the canvas shows them: give that fewer pixels, and see how many milliseconds a frame takes. Every drop plays a note.',
     controls: [
       ['Drag', 'Draw'],
       ['Space', 'Burst'],
@@ -64,7 +66,8 @@ export const scriptDemos: ScriptDemo[] = [
     id: 'glide',
     name: 'Glide',
     tagline: 'A paper plane over an endless voxel land',
-    about: 'The land is 3D, and the script draws every pixel of it. It flies itself until you steer.',
+    about:
+      'The land is 3D, and the script draws every pixel of it, as many as the canvas has: give that fewer, and see how many milliseconds a frame takes. It flies itself until you steer.',
     controls: [
       ['Pointer or arrows', 'Steer'],
       ['Hold or Space', 'Faster'],
