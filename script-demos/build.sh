@@ -11,12 +11,15 @@ cd "$(dirname "$0")"
 here=$(pwd)
 cp "$examples/../emberline.lottie" "$examples/kickshift.lottie" "$here/"
 work=$(mktemp -d)
-mkdir "$work/w"
+mkdir "$work/w" "$work/x"
+# The shaders are part of the source of each.
+sources=$(cd "$examples/../../dotlottie-script/rust/examples" && pwd)
 for name in particles ink glide; do
-  rm -f "$work"/w/* "$here/$name.lottie"
+  rm -f "$work"/w/* "$work"/x/* "$here/$name.lottie"
   cp "$examples/$name.wasm" "$work/w/"
+  cp "$sources/$name"/shaders/*.wgsl "$work/x/"
   printf '{"version":"2","animations":[],"scripts":[{"id":"%s","width":1280,"height":720}],"initial":{"script":"%s"}}' \
     "$name" "$name" > "$work/manifest.json"
-  (cd "$work" && zip -q -9 -X -D -r "$here/$name.lottie" manifest.json w)
+  (cd "$work" && zip -q -9 -X -D -r "$here/$name.lottie" manifest.json w x)
 done
 rm -r "$work"
