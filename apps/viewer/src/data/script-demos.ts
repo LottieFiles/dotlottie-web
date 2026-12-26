@@ -2,6 +2,8 @@ export interface ScriptDemo {
   about: string;
   /** What to do, and what it does. */
   controls: Array<[string, string]>;
+  /** It draws with WebGPU, and does the same on the CPU for browsers that have none. */
+  hasShaders: boolean;
   id: string;
   name: string;
   tagline: string;
@@ -11,6 +13,7 @@ export interface ScriptDemo {
 export const scriptDemos: ScriptDemo[] = [
   {
     id: 'emberline',
+    hasShaders: false,
     name: 'Emberline',
     tagline: 'Nine runs over the roofs of an old city, from dusk to dawn',
     about:
@@ -24,6 +27,7 @@ export const scriptDemos: ScriptDemo[] = [
   },
   {
     id: 'kickshift',
+    hasShaders: false,
     name: 'KickSHIFT',
     tagline: 'Football with cars, up to three a side',
     about:
@@ -40,10 +44,11 @@ export const scriptDemos: ScriptDemo[] = [
   },
   {
     id: 'particles',
+    hasShaders: true,
     name: 'Particles',
     tagline: 'Two million, all moved on every frame',
     about:
-      'Two million particles, or as many as your machine can move 60 times a second. The picture has no more pixels than the canvas: give that fewer, and see how many milliseconds a frame takes.',
+      'Two million particles, or as many as your machine can move 60 times a second. Shaders in the .lottie move each of them and draw the light, so the CPU has next to nothing to do. Where a browser has no WebGPU, the script does it all on every core.',
     controls: [
       ['Hold the pointer', 'Pull them'],
       ['Space', 'Next shape'],
@@ -52,10 +57,11 @@ export const scriptDemos: ScriptDemo[] = [
   },
   {
     id: 'ink',
+    hasShaders: true,
     name: 'Ink',
     tagline: 'A fluid simulation that you can draw on',
     about:
-      'The fluid and its color are worked out anew on every frame, as finely as the canvas shows them: give that fewer pixels, and see how many milliseconds a frame takes. Every drop plays a note.',
+      'The fluid and its color are worked out anew on every frame, by shaders in the .lottie. The script only tells them where you draw, and plays a note for every drop. Where a browser has no WebGPU, the script works it all out on the CPU.',
     controls: [
       ['Drag', 'Draw'],
       ['Space', 'Burst'],
@@ -64,10 +70,11 @@ export const scriptDemos: ScriptDemo[] = [
   },
   {
     id: 'glide',
+    hasShaders: true,
     name: 'Glide',
-    tagline: 'A paper plane over an endless voxel land',
+    tagline: 'A paper plane over an endless 3D land',
     about:
-      'The land is 3D, and the script draws every pixel of it, as many as the canvas has: give that fewer, and see how many milliseconds a frame takes. It flies itself until you steer.',
+      'The land is 3D: one shader in the .lottie makes it, and another follows a ray from every pixel to it. The plane and the rings are shapes over that. Where a browser has no WebGPU, the script draws every pixel. It flies itself until you steer.',
     controls: [
       ['Pointer or arrows', 'Steer'],
       ['Hold or Space', 'Faster'],

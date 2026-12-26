@@ -46,9 +46,10 @@ export const Scripts = (): JSX.Element => {
   };
 
   const facts = [
-    { name: 'Milliseconds a frame', value: pace ? pace.milliseconds.toFixed(1) : '–' },
+    { name: 'CPU milliseconds a frame', value: pace ? pace.milliseconds.toFixed(1) : '–' },
     { name: 'Frames a second', value: pace?.frames ?? '–' },
     { name: 'Canvas', value: pace ? pace.canvas.join(' × ') : '–' },
+    { name: 'Renderer', value: pace?.renderer ?? '–' },
     { name: threads === 1 ? 'Thread' : 'Threads', value: threads },
     { name: 'The whole .lottie', value: bytes ? `${Math.round(bytes / 1000)} KB` : '–' },
   ];
@@ -64,6 +65,7 @@ export const Scripts = (): JSX.Element => {
 
         {isSettled ? (
           <DemoStage
+            hasShaders={demo.hasShaders}
             id={demo.id}
             name={demo.name}
             onPace={setPace}

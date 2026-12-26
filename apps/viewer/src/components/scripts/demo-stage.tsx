@@ -1,23 +1,56 @@
 import { DotLottie } from '@lottiefiles/dotlottie-web';
 import { DotLottie as DotLottieWebGL } from '@lottiefiles/dotlottie-web/webgl';
+import { DotLottie as DotLottieWebGPU } from '@lottiefiles/dotlottie-web/webgpu';
 import { type JSX, useEffect, useRef, useState } from 'react';
 import webglWasmUrl from '../../../../../packages/web/src/webgl/dotlottie-player.wasm?url';
+import webgpuWasmUrl from '../../../../../packages/web/src/webgpu/dotlottie-player.wasm?url';
 import { softwareWasmUrl } from '../../utils/wasm-url';
 
 DotLottie.setWasmUrl(softwareWasmUrl);
 DotLottieWebGL.setWasmUrl(new URL(webglWasmUrl, window.location.origin).href);
 
-// The GPU stretches a picture to the whole screen for nothing. `?renderer=cpu` is to compare.
-const hasGpu = (): boolean => {
-  if (new URLSearchParams(window.location.search).get('renderer') === 'cpu') return false;
+DotLottieWebGPU.setWasmUrl(new URL(webgpuWasmUrl, window.location.origin).href);
+
+export type Renderer = 'CPU' | 'WebGL' | 'WebGPU';
+
+// The methods are the same, but each package entry has its own types.
+const players: Record<Renderer, typeof DotLottie> = {
+  CPU: DotLottie,
+  WebGL: DotLottieWebGL as unknown as typeof DotLottie,
+  WebGPU: DotLottieWebGPU as unknown as typeof DotLottie,
+};
+
+interface Adapter {
+  info?: { isFallbackAdapter?: boolean };
+}
+
+// One that is made of the CPU is slower than a script that uses all of its cores.
+const hasWebGpu = async (): Promise<boolean> => {
+  const { gpu } = navigator as unknown as { gpu?: { requestAdapter: () => Promise<Adapter | null> } };
+  const adapter = await gpu?.requestAdapter().catch(() => null);
+
+  return Boolean(adapter && !adapter.info?.isFallbackAdapter);
+};
+
+const hasWebGl = (): boolean => {
   const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true });
   gl?.getExtension('WEBGL_lose_context')?.loseContext();
 
   return gl !== null;
 };
-// The two have the same methods, but each package entry has its own types.
-const isOnGpu = hasGpu();
-const Player = isOnGpu ? (DotLottieWebGL as unknown as typeof DotLottie) : DotLottie;
+
+/** Shaders take WebGPU. The GPU also stretches a picture to the whole screen for nothing. */
+const rendererFor = async (hasShaders: boolean): Promise<Renderer> => {
+  // To compare. The player for the CPU takes WebGPU by itself for a file with shaders, where there is any.
+  if (new URLSearchParams(window.location.search).get('renderer') === 'cpu') {
+    Object.defineProperty(navigator, 'gpu', { configurable: true, value: undefined });
+
+    return 'CPU';
+  }
+  if (hasShaders && (await hasWebGpu())) return 'WebGPU';
+
+  return hasWebGl() ? 'WebGL' : 'CPU';
+};
 
 /** What the last second was like. */
 export interface Pace {
@@ -26,17 +59,19 @@ export interface Pace {
   frames: number;
   /** How long the page worked for a frame, which tells more than frames that wait for the screen. */
   milliseconds: number;
+  renderer: Renderer;
 }
 
 /** Pixels of the canvas to one of the page, if it has that part of those that it could have. */
-const density = (part: number): number => {
+const density = (part: number, renderer: Renderer): number => {
   const screen = window.devicePixelRatio;
 
   // The CPU gets fewer than the screen has, as it does by default.
-  return (isOnGpu ? screen : 1 + (screen - 1) * 0.75) * part;
+  return (renderer === 'CPU' ? 1 + (screen - 1) * 0.75 : screen) * part;
 };
 
 interface DemoStageProps {
+  hasShaders: boolean;
   id: string;
   name: string;
   onPace: (pace: Pace) => void;
@@ -48,11 +83,21 @@ interface DemoStageProps {
   volume: number;
 }
 
-export const DemoStage = ({ id: demo, name, onPace, onSize, part, src, volume }: DemoStageProps): JSX.Element => {
+export const DemoStage = ({
+  hasShaders,
+  id: demo,
+  name,
+  onPace,
+  onSize,
+  part,
+  src,
+  volume,
+}: DemoStageProps): JSX.Element => {
   const canvas = useRef<HTMLCanvasElement>(null);
   const player = useRef<DotLottie | null>(null);
   const loud = useRef(volume);
   const fine = useRef(part);
+  const drawn = useRef<Renderer>('CPU');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -65,17 +110,18 @@ export const DemoStage = ({ id: demo, name, onPace, onSize, part, src, volume }:
     fetch(src, { signal: abort.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error(`The demo did not load (${response.status})`);
-        const data = await response.arrayBuffer();
+        const [data, renderer] = await Promise.all([response.arrayBuffer(), rendererFor(hasShaders)]);
         if (abort.signal.aborted || !canvas.current) return;
 
         onSize(data.byteLength);
-        made = new Player({
+        drawn.current = renderer;
+        made = new players[renderer]({
           autoplay: true,
           canvas: canvas.current,
           captureInput: true,
           data,
           volume: loud.current,
-          renderConfig: { devicePixelRatio: density(fine.current) },
+          renderConfig: { devicePixelRatio: density(fine.current, renderer) },
         });
         // A script that has an input of this name gives what it is to be given the next time.
         const key = `scripts.save.${demo}`;
@@ -97,7 +143,7 @@ export const DemoStage = ({ id: demo, name, onPace, onSize, part, src, volume }:
       made?.destroy();
       player.current = null;
     };
-  }, [demo, src, onSize]);
+  }, [demo, hasShaders, src, onSize]);
 
   useEffect(() => {
     loud.current = volume;
@@ -106,7 +152,7 @@ export const DemoStage = ({ id: demo, name, onPace, onSize, part, src, volume }:
 
   useEffect(() => {
     fine.current = part;
-    player.current?.setRenderConfig({ devicePixelRatio: density(part) });
+    player.current?.setRenderConfig({ devicePixelRatio: density(part, drawn.current) });
     player.current?.resize();
   }, [part]);
 
@@ -130,6 +176,7 @@ export const DemoStage = ({ id: demo, name, onPace, onSize, part, src, volume }:
           canvas: [width, height],
           frames: Math.round((frames * 1000) / (now - since)),
           milliseconds: worked / frames,
+          renderer: drawn.current,
         });
         frames = 0;
         worked = 0;
