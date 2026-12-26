@@ -153,6 +153,17 @@ test.skipIf(!hasGpu)('a player that had shaders goes on with WebGPU for a file t
   await becomes(canvas, GREEN);
 });
 
+test.skipIf(!hasGpu)('what is asked of a player before it has a file does not break it', async () => {
+  const canvas = newCanvas();
+  const player = kept(new DotLottie({ canvas, src: shades }));
+  // There is none yet, but this has the engine set up how it draws, and nothing is drawn.
+  const onReady = vi.fn(() => player.loadAnimation('none'));
+  player.addEventListener('ready', onReady);
+
+  await becomes(canvas, GREEN);
+  expect(onReady).toHaveBeenCalled();
+});
+
 test.skipIf(!hasGpu)('a device that comes too late is let go', async () => {
   const devices: GPUDevice[] = [];
   const { requestDevice } = GPUAdapter.prototype;

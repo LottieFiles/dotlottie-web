@@ -161,11 +161,11 @@ export class DotLottie {
   // For the shaders of a script: undefined until a file has some, and null if there is no WebGPU.
   private _shaderDevice: GPUDevice | null | undefined;
 
-  // Set if WebGPU draws all that this player shows, and not only the shaders. The first file has the
-  // say, for as long as the player lives: an engine draws in one way only, and so does a canvas.
+  // Set if WebGPU draws all that this player shows, and not only the shaders. What is set up first
+  // stays for as long as the player lives: an engine draws in one way only, and so does a canvas.
   private _shaderContext: GPUCanvasContext | null = null;
 
-  private _hasLoaded = false;
+  private _isDrawnByCpu = false;
 
   private readonly _eventManager: EventManager;
 
@@ -393,6 +393,8 @@ export class DotLottie {
     if (!this._dotLottieCore) return false;
     if (this._shaderContext) return this._dotLottieCore.setup_wg_target(width, height);
 
+    this._isDrawnByCpu = true;
+
     return this._dotLottieCore.setup_sw_target(width, height);
   }
 
@@ -415,7 +417,7 @@ export class DotLottie {
 
       this._shaderDevice = device;
       if (device) {
-        if (!this._hasLoaded) this._openShaderContext();
+        if (!this._isDrawnByCpu) this._openShaderContext();
         // Else the CPU draws, with what the shaders made as pictures.
         if (!this._shaderContext) this._dotLottieCore.set_script_gpu(device);
       }
@@ -669,7 +671,6 @@ export class DotLottie {
       return;
     }
 
-    this._hasLoaded = true;
     this._syncCanvasSize();
     this._setupTarget(this._canvas.width, this._canvas.height);
 
