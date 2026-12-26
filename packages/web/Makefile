@@ -40,9 +40,10 @@ WASM_OPT_FLAGS := --enable-bulk-memory --enable-nontrapping-float-to-int --enabl
 WASM_CARGO_PROFILE ?= CARGO_PROFILE_RELEASE_OPT_LEVEL=3 CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 CARGO_PROFILE_RELEASE_PANIC=abort
 
 WASM_FEATURES_COMMON ?= tvg,tvg-cpu,tvg-png,tvg-jpg,tvg-webp,tvg-ttf,tvg-otf,tvg-lottie-expressions,dotlottie,theming,state-machines,audio,audio-wav,audio-flac,audio-ogg,audio-m4a,script,wasm-bindgen-api
-WASM_FEATURES_SW     ?= $(WASM_FEATURES_COMMON)
+# The default build draws on the CPU, and with WebGPU the files that have shaders.
+WASM_FEATURES_SW     ?= $(WASM_FEATURES_COMMON),tvg-wg,webgpu,script-gpu
 WASM_FEATURES_WEBGL  ?= $(WASM_FEATURES_COMMON),tvg-gl,webgl
-WASM_FEATURES_WEBGPU ?= $(WASM_FEATURES_COMMON),tvg-wg,webgpu
+WASM_FEATURES_WEBGPU ?= $(WASM_FEATURES_COMMON),tvg-wg,webgpu,script-gpu
 
 # sed -i behaves differently on macOS (BSD) vs Linux (GNU)
 ifeq ($(shell uname),Darwin)
@@ -69,6 +70,10 @@ YELLOW := \033[33m
 RESET  := \033[0m
 
 comma := ,
+
+# All Gpu* types of web-sys need it.
+WASM_GPU_RUSTFLAGS := --cfg=web_sys_unstable_apis
+WASM_GPU_FEATURES := tvg-wg$(comma)webgpu$(comma)script-gpu
 
 .PHONY: help setup wasm wasm-webgl wasm-webgpu wasm-all build clean
 
@@ -141,7 +146,7 @@ define wasm_build
 	cp $(3)/dotlottie_rs_bg.wasm.d.ts $(4)/dotlottie-player.wasm.d.ts
 endef
 
-# Software-renderer build — no graphics API required. Two modules come out of it:
+# Default build: draws on the CPU, and with WebGPU the files that have shaders. Two modules come out of it:
 # dotlottie-player.wasm, and dotlottie-player.simd.wasm with ThorVG's SIMD kernels,
 # which the loader picks where the browser supports WASM SIMD. Only the .wasm of the
 # SIMD build is kept: it is loaded through the glue of the default build, and the cmp
@@ -150,9 +155,9 @@ WASM_SIMD_STAGE := $(WASM_OUT_BASE)/wasm-simd/web
 
 wasm:
 	$(call print_build_info,Software (core),$(WASM_FEATURES_SW),$(WEB_SRC_CORE))
-	$(call wasm_build,,,$(WASM_OUT_BASE)/wasm,$(WEB_SRC_CORE))
+	$(call wasm_build,$(WASM_GPU_FEATURES),$(WASM_GPU_RUSTFLAGS),$(WASM_OUT_BASE)/wasm,$(WEB_SRC_CORE))
 	$(call print_build_info,Software SIMD (core),$(WASM_FEATURES_SW)$(comma)tvg-simd,$(WEB_SRC_CORE))
-	$(call wasm_build,tvg-simd,,$(WASM_OUT_BASE)/wasm-simd,$(WASM_SIMD_STAGE),--enable-simd)
+	$(call wasm_build,$(WASM_GPU_FEATURES)$(comma)tvg-simd,$(WASM_GPU_RUSTFLAGS),$(WASM_OUT_BASE)/wasm-simd,$(WASM_SIMD_STAGE),--enable-simd)
 	@cmp $(WASM_SIMD_STAGE)/dotlottie-player.js $(WEB_SRC_CORE)/dotlottie-player.js || \
 		{ printf "The SIMD build's JS glue differs from $(WEB_SRC_CORE)/dotlottie-player.js\n"; exit 1; }
 	cp $(WASM_SIMD_STAGE)/dotlottie-player.wasm $(WEB_SRC_CORE)/dotlottie-player.simd.wasm
@@ -165,10 +170,10 @@ wasm-webgl:
 	$(call wasm_build,tvg-gl$(comma)webgl,,$(WASM_OUT_BASE)/wasm-webgl,$(WEB_SRC_WEBGL))
 	@printf "$(BOLD)$(GREEN)✓ Done$(RESET) → $(WEB_SRC_WEBGL)\n\n"
 
-# WebGPU build — requires web_sys_unstable_apis cfg for all Gpu* web-sys types
+# WebGPU build
 wasm-webgpu:
 	$(call print_build_info,WebGPU,$(WASM_FEATURES_WEBGPU),$(WEB_SRC_WEBGPU))
-	$(call wasm_build,tvg-wg$(comma)webgpu,--cfg=web_sys_unstable_apis,$(WASM_OUT_BASE)/wasm-webgpu,$(WEB_SRC_WEBGPU))
+	$(call wasm_build,$(WASM_GPU_FEATURES),$(WASM_GPU_RUSTFLAGS),$(WASM_OUT_BASE)/wasm-webgpu,$(WEB_SRC_WEBGPU))
 	@printf "$(BOLD)$(GREEN)✓ Done$(RESET) → $(WEB_SRC_WEBGPU)\n\n"
 
 # Build all three variants

@@ -1,6 +1,7 @@
 import { IS_BROWSER, PACKAGE_NAME, PACKAGE_VERSION } from '../constants';
 import type { DotLottiePlayerWasm as CoreDotLottiePlayerWasm } from '../core/dotlottie-player';
 import { DotLottie } from '../dotlottie';
+import { requestGpuDevice } from '../gpu-device';
 import { applyScriptThreads } from '../script-threads';
 import type { WebGPUConfig } from '../types';
 import { getDefaultDPR } from '../utils';
@@ -49,25 +50,17 @@ export class DotLottieWebGPU extends DotLottie {
         throw new Error('Failed to get WebGPU adapter.');
       }
 
-      const device = await adapter.requestDevice();
-
-      device.addEventListener('uncapturederror', (ev: Event) => {
-        const error = (ev as unknown as { error?: GPUError }).error;
-        console.error('[dotlottie-web] WebGPU uncaptured error:', error?.message ?? error);
-      });
-
-      device.lost.then((info) => {
-        if (info.reason !== 'destroyed') {
-          console.error(`[dotlottie-web] WebGPU device lost: reason=${info.reason} msg=${info.message}`);
-        }
-      });
-
-      this._gpuDevice = device;
+      this._gpuDevice = await requestGpuDevice(adapter);
       this._deviceOwned = true;
     } else {
       this._gpuDevice = this._userDevice;
       this._deviceOwned = false;
     }
+  }
+
+  // All files are drawn with the device that it has.
+  protected override _hasShaders(): boolean {
+    return false;
   }
 
   protected override _createCore(): CoreDotLottiePlayerWasm {

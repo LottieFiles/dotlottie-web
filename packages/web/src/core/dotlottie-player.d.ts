@@ -303,6 +303,11 @@ export class DotLottiePlayerWasm {
    */
   set_script_color(id: string, value: number): boolean;
   /**
+   * Has the scripts that are started from now on draw on the GPU with this device, where the
+   * player itself does not draw with WebGPU.
+   */
+  set_script_gpu(device: GPUDevice): void;
+  /**
    * Sets an input of the script that is a number.
    */
   set_script_number(id: string, value: number): boolean;
@@ -343,9 +348,21 @@ export class DotLottiePlayerWasm {
   set_vector_slot(id: string, x: number, y: number): boolean;
   set_viewport(x: number, y: number, w: number, h: number): boolean;
   /**
+   * Store the WebGPU device.  Call before `set_webgpu_surface` and `load_animation`.
+   */
+  set_webgpu_device(device: GPUDevice): void;
+  /**
+   * Store the WebGPU canvas context (surface).  Call before `load_animation`.
+   */
+  set_webgpu_surface(surface: GPUCanvasContext): void;
+  /**
    * Set up (or resize) the software rendering target.
    */
   setup_sw_target(width: number, height: number): boolean;
+  /**
+   * Set up (or resize) the WebGPU rendering target.
+   */
+  setup_wg_target(width: number, height: number): boolean;
   /**
    * Get the name of the current state.
    */
@@ -462,6 +479,11 @@ export enum Status {
 }
 
 /**
+ * Whether a .lottie has shaders, for which it takes a WebGPU device to show all of it.
+ */
+export function has_shaders(data: Uint8Array | number[]): boolean;
+
+/**
  * Register a font globally (static, not tied to a player instance).
  */
 export function register_font(name: string, data: Uint8Array | number[]): boolean;
@@ -484,6 +506,25 @@ export type InitInput = RequestInfo | URL | Response | BufferSource | WebAssembl
 
 export interface InitOutput {
   readonly memory: WebAssembly.Memory;
+  readonly wgpuDeviceCreateShaderModule: (a: number, b: number) => number;
+  readonly wgpuDeviceCreateTexture: (a: number, b: number) => number;
+  readonly wgpuTextureCreateView: (a: number, b: number) => number;
+  readonly wgpuDeviceCreateBindGroupLayout: (a: number, b: number) => number;
+  readonly wgpuDeviceCreatePipelineLayout: (a: number, b: number) => number;
+  readonly wgpuDeviceCreateSampler: (a: number, b: number) => number;
+  readonly wgpuDeviceCreateBuffer: (a: number, b: number) => number;
+  readonly wgpuCommandEncoderBeginRenderPass: (a: number, b: number) => number;
+  readonly wgpuQueueSubmit: (a: number, b: number, c: number) => void;
+  readonly wgpuQueueWriteTexture: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+  readonly wgpuDeviceCreateRenderPipeline: (a: number, b: number) => number;
+  readonly wgpuCommandEncoderCopyTextureToTexture: (a: number, b: number, c: number, d: number) => void;
+  readonly wgpuQueueWriteBuffer: (a: number, b: number, c: bigint, d: number, e: number) => void;
+  readonly wgpuDeviceCreateBindGroup: (a: number, b: number) => number;
+  readonly wgpuRenderPassEncoderSetBindGroup: (a: number, b: number, c: number, d: number, e: number) => void;
+  readonly wgpuBindGroupLayoutRelease: (a: number) => void;
+  readonly wgpuDeviceCreateCommandEncoder: (a: number, b: number) => number;
+  readonly wgpuCommandEncoderCopyTextureToBuffer: (a: number, b: number, c: number, d: number) => void;
+  readonly wgpuBufferMapAsync: (a: number, b: bigint, c: number, d: number, e: number) => bigint;
   readonly _ZNSt3__212__next_primeEm: (a: number) => number;
   readonly _ZNSt3__25mutex4lockEv: (a: number) => void;
   readonly _ZNSt3__25mutexD1Ev: (a: number) => number;
@@ -619,6 +660,7 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_set_script_boolean: (a: number, b: number, c: number, d: number) => number;
   readonly dotlottieplayerwasm_set_script_choice: (a: number, b: number, c: number, d: number) => number;
   readonly dotlottieplayerwasm_set_script_color: (a: number, b: number, c: number, d: number) => number;
+  readonly dotlottieplayerwasm_set_script_gpu: (a: number, b: any) => void;
   readonly dotlottieplayerwasm_set_script_number: (a: number, b: number, c: number, d: number) => number;
   readonly dotlottieplayerwasm_set_script_number_at: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_set_script_numbers: (a: number, b: number, c: number, d: number, e: number) => number;
@@ -635,7 +677,10 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_set_use_frame_interpolation: (a: number, b: number) => void;
   readonly dotlottieplayerwasm_set_vector_slot: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly dotlottieplayerwasm_set_viewport: (a: number, b: number, c: number, d: number, e: number) => number;
+  readonly dotlottieplayerwasm_set_webgpu_device: (a: number, b: any) => void;
+  readonly dotlottieplayerwasm_set_webgpu_surface: (a: number, b: any) => void;
   readonly dotlottieplayerwasm_setup_sw_target: (a: number, b: number, c: number) => number;
+  readonly dotlottieplayerwasm_setup_wg_target: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_sm_current_state: (a: number) => [number, number];
   readonly dotlottieplayerwasm_sm_fire: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_sm_framework_setup: (a: number) => any;
@@ -674,6 +719,7 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_unload_script: (a: number) => void;
   readonly dotlottieplayerwasm_use_frame_interpolation: (a: number) => number;
   readonly dotlottieplayerwasm_width: (a: number) => number;
+  readonly has_shaders: (a: number, b: number) => number;
   readonly longjmp: (a: number, b: number) => void;
   readonly modff: (a: number, b: number) => number;
   readonly nextafter: (a: number, b: number) => number;
@@ -685,6 +731,34 @@ export interface InitOutput {
   readonly setjmp: (a: number) => number;
   readonly strdup: (a: number) => number;
   readonly tolower: (a: number) => number;
+  readonly wgpuBufferDestroy: (a: number) => void;
+  readonly wgpuBufferGetSize: (a: number) => bigint;
+  readonly wgpuBufferUnmap: (a: number) => void;
+  readonly wgpuCommandEncoderBeginComputePass: (a: number, b: number) => number;
+  readonly wgpuCommandEncoderFinish: (a: number, b: number) => number;
+  readonly wgpuComputePassEncoderDispatchWorkgroups: (a: number, b: number, c: number, d: number) => void;
+  readonly wgpuComputePassEncoderEnd: (a: number) => void;
+  readonly wgpuComputePassEncoderSetBindGroup: (a: number, b: number, c: number, d: number, e: number) => void;
+  readonly wgpuComputePassEncoderSetPipeline: (a: number, b: number) => void;
+  readonly wgpuDeviceCreateComputePipeline: (a: number, b: number) => number;
+  readonly wgpuDeviceGetQueue: (a: number) => number;
+  readonly wgpuRenderPassEncoderDraw: (a: number, b: number, c: number, d: number, e: number) => void;
+  readonly wgpuRenderPassEncoderDrawIndexed: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+  readonly wgpuRenderPassEncoderEnd: (a: number) => void;
+  readonly wgpuRenderPassEncoderSetIndexBuffer: (a: number, b: number, c: number, d: bigint, e: bigint) => void;
+  readonly wgpuRenderPassEncoderSetPipeline: (a: number, b: number) => void;
+  readonly wgpuRenderPassEncoderSetScissorRect: (a: number, b: number, c: number, d: number, e: number) => void;
+  readonly wgpuRenderPassEncoderSetStencilReference: (a: number, b: number) => void;
+  readonly wgpuRenderPassEncoderSetVertexBuffer: (a: number, b: number, c: number, d: bigint, e: bigint) => void;
+  readonly wgpuSurfaceCapabilitiesFreeMembers: (a: number) => void;
+  readonly wgpuSurfaceConfigure: (a: number, b: number) => void;
+  readonly wgpuSurfaceGetCapabilities: (a: number, b: number, c: number) => number;
+  readonly wgpuSurfaceGetCurrentTexture: (a: number, b: number) => void;
+  readonly wgpuSurfaceUnconfigure: (a: number) => void;
+  readonly wgpuTextureDestroy: (a: number) => void;
+  readonly wgpuTextureGetFormat: (a: number) => number;
+  readonly wgpuTextureGetHeight: (a: number) => number;
+  readonly wgpuTextureGetWidth: (a: number) => number;
   readonly atoi: (a: number) => number;
   readonly calloc: (a: number, b: number) => number;
   readonly free: (a: number) => void;
@@ -705,6 +779,21 @@ export interface InitOutput {
   readonly tinyrlibc_itoa: (a: bigint, b: number, c: number, d: number) => number;
   readonly tinyrlibc_rand_r: (a: number) => number;
   readonly tinyrlibc_utoa: (a: bigint, b: number, c: number, d: number) => number;
+  readonly wgpuBindGroupRelease: (a: number) => void;
+  readonly wgpuBufferRelease: (a: number) => void;
+  readonly wgpuCommandBufferRelease: (a: number) => void;
+  readonly wgpuCommandEncoderRelease: (a: number) => void;
+  readonly wgpuComputePassEncoderRelease: (a: number) => void;
+  readonly wgpuComputePipelineRelease: (a: number) => void;
+  readonly wgpuDeviceRelease: (a: number) => void;
+  readonly wgpuPipelineLayoutRelease: (a: number) => void;
+  readonly wgpuQueueRelease: (a: number) => void;
+  readonly wgpuRenderPassEncoderRelease: (a: number) => void;
+  readonly wgpuRenderPipelineRelease: (a: number) => void;
+  readonly wgpuSamplerRelease: (a: number) => void;
+  readonly wgpuShaderModuleRelease: (a: number) => void;
+  readonly wgpuTextureRelease: (a: number) => void;
+  readonly wgpuTextureViewRelease: (a: number) => void;
   readonly _ZdlPvm: (a: number, b: number) => void;
   readonly _ZNSt3__25mutex6unlockEv: (a: number) => void;
   readonly __cxa_thread_atexit: (a: number, b: number, c: number) => number;

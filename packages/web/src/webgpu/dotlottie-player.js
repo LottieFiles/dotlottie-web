@@ -157,6 +157,18 @@ export class DotLottiePlayerWasm {
         return ret !== 0;
     }
     /**
+     * Zero-copy `Uint8Array` view into WASM linear memory.
+     *
+     * **Use the returned array immediately.**  Do not store the reference across
+     * any call that may reallocate the buffer (e.g. `resize` / `load_animation`
+     * with different dimensions).
+     * @returns {Uint8Array}
+     */
+    get_pixel_buffer() {
+        const ret = wasm.dotlottieplayerwasm_get_pixel_buffer(this.__wbg_ptr);
+        return ret;
+    }
+    /**
      * Get all slot IDs as a JS array.
      * @returns {any}
      */
@@ -860,6 +872,14 @@ export class DotLottiePlayerWasm {
         return ret !== 0;
     }
     /**
+     * Has the scripts that are started from now on draw on the GPU with this device, where the
+     * player itself does not draw with WebGPU.
+     * @param {GPUDevice} device
+     */
+    set_script_gpu(device) {
+        wasm.dotlottieplayerwasm_set_script_gpu(this.__wbg_ptr, device);
+    }
+    /**
      * Sets an input of the script that is a number.
      * @param {string} id
      * @param {number} value
@@ -1075,6 +1095,16 @@ export class DotLottiePlayerWasm {
      */
     set_webgpu_surface(surface) {
         wasm.dotlottieplayerwasm_set_webgpu_surface(this.__wbg_ptr, surface);
+    }
+    /**
+     * Set up (or resize) the software rendering target.
+     * @param {number} width
+     * @param {number} height
+     * @returns {boolean}
+     */
+    setup_sw_target(width, height) {
+        const ret = wasm.dotlottieplayerwasm_setup_sw_target(this.__wbg_ptr, width, height);
+        return ret !== 0;
     }
     /**
      * Set up (or resize) the WebGPU rendering target.
@@ -1481,6 +1511,18 @@ export const Status = Object.freeze({
 });
 
 /**
+ * Whether a .lottie has shaders, for which it takes a WebGPU device to show all of it.
+ * @param {Uint8Array | number[]} data
+ * @returns {boolean}
+ */
+export function has_shaders(data) {
+    const ptr0 = passArray8ToWasm0(data, wasm.__wbindgen_malloc_command_export);
+    const len0 = WASM_VECTOR_LEN;
+    const ret = wasm.has_shaders(ptr0, len0);
+    return ret !== 0;
+}
+
+/**
  * Register a font globally (static, not tied to a player instance).
  * @param {string} name
  * @param {Uint8Array | number[]} data
@@ -1635,12 +1677,19 @@ function __wbg_get_imports() {
             const ret = arg0.call(arg1, arg2);
             return ret;
         }, arguments); },
+        __wbg_call_fc92fee6137d452d: function() { return handleError(function (arg0, arg1, arg2, arg3) {
+            const ret = arg0.call(arg1, arg2, arg3);
+            return ret;
+        }, arguments); },
         __wbg_compareExchange_faae006d5270686a: function() { return handleError(function (arg0, arg1, arg2, arg3) {
             const ret = Atomics.compareExchange(arg0, arg1 >>> 0, arg2, arg3);
             return ret;
         }, arguments); },
         __wbg_configure_8da20550555785b6: function() { return handleError(function (arg0, arg1) {
             arg0.configure(arg1);
+        }, arguments); },
+        __wbg_copyTextureToBuffer_e8ba30d553d7e459: function() { return handleError(function (arg0, arg1, arg2, arg3) {
+            arg0.copyTextureToBuffer(arg1, arg2, arg3);
         }, arguments); },
         __wbg_copyTextureToTexture_99344d74a30f0cf8: function() { return handleError(function (arg0, arg1, arg2, arg3) {
             arg0.copyTextureToTexture(arg1, arg2, arg3);
@@ -1718,6 +1767,9 @@ function __wbg_get_imports() {
         __wbg_drawIndexed_cf9fb58f01080002: function(arg0, arg1, arg2, arg3, arg4, arg5) {
             arg0.drawIndexed(arg1 >>> 0, arg2 >>> 0, arg3 >>> 0, arg4, arg5 >>> 0);
         },
+        __wbg_draw_c1c5f946d19c5017: function(arg0, arg1, arg2) {
+            arg0.draw(arg1 >>> 0, arg2 >>> 0);
+        },
         __wbg_end_1948478a4e45b6f7: function(arg0) {
             arg0.end();
         },
@@ -1758,6 +1810,10 @@ function __wbg_get_imports() {
             const ret = arg0.getCurrentTexture();
             return ret;
         }, arguments); },
+        __wbg_getMappedRange_b906236403756cba: function() { return handleError(function (arg0, arg1, arg2) {
+            const ret = arg0.getMappedRange(arg1, arg2);
+            return ret;
+        }, arguments); },
         __wbg_getTimezoneOffset_87127d92c2c117e9: function(arg0) {
             const ret = arg0.getTimezoneOffset();
             return ret;
@@ -1774,10 +1830,6 @@ function __wbg_get_imports() {
             const ret = arg0[arg1 >>> 0];
             return ret;
         },
-        __wbg_grow_0c2781a3a5e8127e: function() { return handleError(function (arg0, arg1) {
-            const ret = arg0.grow(arg1 >>> 0);
-            return ret;
-        }, arguments); },
         __wbg_height_bb66117429b83c15: function(arg0) {
             const ret = arg0.height;
             return ret;
@@ -1834,6 +1886,10 @@ function __wbg_get_imports() {
             const ret = Atomics.load(arg0, arg1 >>> 0);
             return ret;
         }, arguments); },
+        __wbg_mapAsync_6551bb222da1fd89: function(arg0, arg1, arg2, arg3) {
+            const ret = arg0.mapAsync(arg1 >>> 0, arg2, arg3);
+            return ret;
+        },
         __wbg_message_43d8c8f1d543a349: function(arg0) {
             const ret = arg0.message;
             return ret;
@@ -2085,6 +2141,9 @@ function __wbg_get_imports() {
         __wbg_set_blend_dcdb2e7945e78f6a: function(arg0, arg1) {
             arg0.blend = arg1;
         },
+        __wbg_set_buffer_31ba4f3412ef7802: function(arg0, arg1) {
+            arg0.buffer = arg1;
+        },
         __wbg_set_buffer_4caf5ce43b8db8da: function(arg0, arg1) {
             arg0.buffer = arg1;
         },
@@ -2093,6 +2152,9 @@ function __wbg_get_imports() {
         },
         __wbg_set_buffers_838000f1314790f1: function(arg0, arg1, arg2) {
             arg0.buffers = getArrayJsValueViewFromWasm0(arg1, arg2);
+        },
+        __wbg_set_bytes_per_row_0f3c300e8eec9478: function(arg0, arg1) {
+            arg0.bytesPerRow = arg1 >>> 0;
         },
         __wbg_set_bytes_per_row_f72785dfc5dfd8cb: function(arg0, arg1) {
             arg0.bytesPerRow = arg1 >>> 0;
@@ -2346,6 +2408,9 @@ function __wbg_get_imports() {
         __wbg_set_offset_f64_69837521f50a46c2: function(arg0, arg1) {
             arg0.offset = arg1;
         },
+        __wbg_set_offset_f64_6ef412f52f9b9536: function(arg0, arg1) {
+            arg0.offset = arg1;
+        },
         __wbg_set_onerror_427f3b0983c021ed: function(arg0, arg1) {
             arg0.onerror = arg1;
         },
@@ -2387,6 +2452,9 @@ function __wbg_get_imports() {
         },
         __wbg_set_resource_gpu_texture_view_4f32da9f369ac50a: function(arg0, arg1) {
             arg0.resource = arg1;
+        },
+        __wbg_set_rows_per_image_618afaa1e69af860: function(arg0, arg1) {
+            arg0.rowsPerImage = arg1 >>> 0;
         },
         __wbg_set_rows_per_image_c191dee65fa147ad: function(arg0, arg1) {
             arg0.rowsPerImage = arg1 >>> 0;
@@ -2577,6 +2645,9 @@ function __wbg_get_imports() {
         __wbg_unconfigure_907b90d3a856b20d: function(arg0) {
             arg0.unconfigure();
         },
+        __wbg_unmap_fe30d7de144d9bf1: function(arg0) {
+            arg0.unmap();
+        },
         __wbg_usage_b5ad10535dc828d0: function(arg0) {
             const ret = arg0.usage;
             return ret;
@@ -2620,6 +2691,11 @@ function __wbg_get_imports() {
             return ret;
         },
         __wbindgen_generic_0000000000000005: function(arg0, arg1) {
+            // Cast intrinsic for `Ref(Slice(U8)) -> NamedExternref("Uint8Array")`.
+            const ret = getArrayU8FromWasm0(arg0, arg1);
+            return ret;
+        },
+        __wbindgen_generic_0000000000000006: function(arg0, arg1) {
             // Cast intrinsic for `Ref(String) -> Externref`.
             const ret = getStringFromWasm0(arg0, arg1);
             return ret;

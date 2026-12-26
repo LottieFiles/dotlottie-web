@@ -40,8 +40,17 @@ printf '{"version":"2","animations":[],"scripts":[{"id":"sings","width":100,"hei
   > "$work/manifest.json"
 (cd "$work" && zip -q -9 -X -D -r out.zip manifest.json w u) && mv "$work/out.zip" sings.lottie
 
+# The one that has a shader.
+rm -r "$work"/w/* "$work/u"
+mkdir "$work/x"
+compile shades
+cp green.wgsl "$work/x/"
+printf '{"version":"2","animations":[],"scripts":[{"id":"shades","width":100,"height":100}],"initial":{"script":"shades"}}' \
+  > "$work/manifest.json"
+(cd "$work" && zip -q -9 -X -D -r out.zip manifest.json w x) && mv "$work/out.zip" shades.lottie
+
 # And those whose manifest lists inputs.
-rm -r "$work/u"
+rm -r "$work/x"
 with_inputs() {
   rm "$work"/w/*
   compile "$1"

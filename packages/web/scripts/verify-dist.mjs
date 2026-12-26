@@ -19,7 +19,7 @@ const distDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../d
 
 // Thrown by the InlineWorker wrapper emitted by rolldown-plugins/plugin-inline-worker.ts.
 const WORKER_MARKER = 'Worker is not supported in this environment.';
-const MAX_DOTLOTTIE_ONLY_BYTES = 100_000; // 55 KB as of #925; worker would add ~95 KB.
+const MAX_DOTLOTTIE_ONLY_BYTES = 110_000; // 107 KB with scripts and their shaders; worker would add ~95 KB.
 
 async function bundle(entry) {
   const result = await esbuild.build({

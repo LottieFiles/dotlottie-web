@@ -1,6 +1,25 @@
 /* tslint:disable */
 /* eslint-disable */
 export const memory: WebAssembly.Memory;
+export const wgpuDeviceCreateShaderModule: (a: number, b: number) => number;
+export const wgpuDeviceCreateTexture: (a: number, b: number) => number;
+export const wgpuTextureCreateView: (a: number, b: number) => number;
+export const wgpuDeviceCreateBindGroupLayout: (a: number, b: number) => number;
+export const wgpuDeviceCreatePipelineLayout: (a: number, b: number) => number;
+export const wgpuDeviceCreateSampler: (a: number, b: number) => number;
+export const wgpuDeviceCreateBuffer: (a: number, b: number) => number;
+export const wgpuCommandEncoderBeginRenderPass: (a: number, b: number) => number;
+export const wgpuQueueSubmit: (a: number, b: number, c: number) => void;
+export const wgpuQueueWriteTexture: (a: number, b: number, c: number, d: number, e: number, f: number) => void;
+export const wgpuDeviceCreateRenderPipeline: (a: number, b: number) => number;
+export const wgpuCommandEncoderCopyTextureToTexture: (a: number, b: number, c: number, d: number) => void;
+export const wgpuQueueWriteBuffer: (a: number, b: number, c: bigint, d: number, e: number) => void;
+export const wgpuDeviceCreateBindGroup: (a: number, b: number) => number;
+export const wgpuRenderPassEncoderSetBindGroup: (a: number, b: number, c: number, d: number, e: number) => void;
+export const wgpuBindGroupLayoutRelease: (a: number) => void;
+export const wgpuDeviceCreateCommandEncoder: (a: number, b: number) => number;
+export const wgpuCommandEncoderCopyTextureToBuffer: (a: number, b: number, c: number, d: number) => void;
+export const wgpuBufferMapAsync: (a: number, b: bigint, c: number, d: number, e: number) => bigint;
 export const _ZNSt3__212__next_primeEm: (a: number) => number;
 export const _ZNSt3__25mutex4lockEv: (a: number) => void;
 export const _ZNSt3__25mutexD1Ev: (a: number) => number;
@@ -136,6 +155,7 @@ export const dotlottieplayerwasm_set_script_audio: (a: number, b: number) => voi
 export const dotlottieplayerwasm_set_script_boolean: (a: number, b: number, c: number, d: number) => number;
 export const dotlottieplayerwasm_set_script_choice: (a: number, b: number, c: number, d: number) => number;
 export const dotlottieplayerwasm_set_script_color: (a: number, b: number, c: number, d: number) => number;
+export const dotlottieplayerwasm_set_script_gpu: (a: number, b: any) => void;
 export const dotlottieplayerwasm_set_script_number: (a: number, b: number, c: number, d: number) => number;
 export const dotlottieplayerwasm_set_script_number_at: (a: number, b: number, c: number) => number;
 export const dotlottieplayerwasm_set_script_numbers: (a: number, b: number, c: number, d: number, e: number) => number;
@@ -152,7 +172,10 @@ export const dotlottieplayerwasm_set_transform: (a: number, b: number, c: number
 export const dotlottieplayerwasm_set_use_frame_interpolation: (a: number, b: number) => void;
 export const dotlottieplayerwasm_set_vector_slot: (a: number, b: number, c: number, d: number, e: number) => number;
 export const dotlottieplayerwasm_set_viewport: (a: number, b: number, c: number, d: number, e: number) => number;
+export const dotlottieplayerwasm_set_webgpu_device: (a: number, b: any) => void;
+export const dotlottieplayerwasm_set_webgpu_surface: (a: number, b: any) => void;
 export const dotlottieplayerwasm_setup_sw_target: (a: number, b: number, c: number) => number;
+export const dotlottieplayerwasm_setup_wg_target: (a: number, b: number, c: number) => number;
 export const dotlottieplayerwasm_sm_current_state: (a: number) => [number, number];
 export const dotlottieplayerwasm_sm_fire: (a: number, b: number, c: number) => number;
 export const dotlottieplayerwasm_sm_framework_setup: (a: number) => any;
@@ -191,6 +214,7 @@ export const dotlottieplayerwasm_unload_font: (a: number, b: number) => number;
 export const dotlottieplayerwasm_unload_script: (a: number) => void;
 export const dotlottieplayerwasm_use_frame_interpolation: (a: number) => number;
 export const dotlottieplayerwasm_width: (a: number) => number;
+export const has_shaders: (a: number, b: number) => number;
 export const longjmp: (a: number, b: number) => void;
 export const modff: (a: number, b: number) => number;
 export const nextafter: (a: number, b: number) => number;
@@ -202,6 +226,41 @@ export const set_script_threads_url: (a: number, b: number) => void;
 export const setjmp: (a: number) => number;
 export const strdup: (a: number) => number;
 export const tolower: (a: number) => number;
+export const wgpuBufferDestroy: (a: number) => void;
+export const wgpuBufferGetSize: (a: number) => bigint;
+export const wgpuBufferUnmap: (a: number) => void;
+export const wgpuCommandEncoderBeginComputePass: (a: number, b: number) => number;
+export const wgpuCommandEncoderFinish: (a: number, b: number) => number;
+export const wgpuComputePassEncoderDispatchWorkgroups: (a: number, b: number, c: number, d: number) => void;
+export const wgpuComputePassEncoderEnd: (a: number) => void;
+export const wgpuComputePassEncoderSetBindGroup: (a: number, b: number, c: number, d: number, e: number) => void;
+export const wgpuComputePassEncoderSetPipeline: (a: number, b: number) => void;
+export const wgpuDeviceCreateComputePipeline: (a: number, b: number) => number;
+export const wgpuDeviceGetQueue: (a: number) => number;
+export const wgpuRenderPassEncoderDraw: (a: number, b: number, c: number, d: number, e: number) => void;
+export const wgpuRenderPassEncoderDrawIndexed: (
+  a: number,
+  b: number,
+  c: number,
+  d: number,
+  e: number,
+  f: number,
+) => void;
+export const wgpuRenderPassEncoderEnd: (a: number) => void;
+export const wgpuRenderPassEncoderSetIndexBuffer: (a: number, b: number, c: number, d: bigint, e: bigint) => void;
+export const wgpuRenderPassEncoderSetPipeline: (a: number, b: number) => void;
+export const wgpuRenderPassEncoderSetScissorRect: (a: number, b: number, c: number, d: number, e: number) => void;
+export const wgpuRenderPassEncoderSetStencilReference: (a: number, b: number) => void;
+export const wgpuRenderPassEncoderSetVertexBuffer: (a: number, b: number, c: number, d: bigint, e: bigint) => void;
+export const wgpuSurfaceCapabilitiesFreeMembers: (a: number) => void;
+export const wgpuSurfaceConfigure: (a: number, b: number) => void;
+export const wgpuSurfaceGetCapabilities: (a: number, b: number, c: number) => number;
+export const wgpuSurfaceGetCurrentTexture: (a: number, b: number) => void;
+export const wgpuSurfaceUnconfigure: (a: number) => void;
+export const wgpuTextureDestroy: (a: number) => void;
+export const wgpuTextureGetFormat: (a: number) => number;
+export const wgpuTextureGetHeight: (a: number) => number;
+export const wgpuTextureGetWidth: (a: number) => number;
 export const atoi: (a: number) => number;
 export const calloc: (a: number, b: number) => number;
 export const free: (a: number) => void;
@@ -222,6 +281,21 @@ export const strtoul: (a: number, b: number, c: number) => number;
 export const tinyrlibc_itoa: (a: bigint, b: number, c: number, d: number) => number;
 export const tinyrlibc_rand_r: (a: number) => number;
 export const tinyrlibc_utoa: (a: bigint, b: number, c: number, d: number) => number;
+export const wgpuBindGroupRelease: (a: number) => void;
+export const wgpuBufferRelease: (a: number) => void;
+export const wgpuCommandBufferRelease: (a: number) => void;
+export const wgpuCommandEncoderRelease: (a: number) => void;
+export const wgpuComputePassEncoderRelease: (a: number) => void;
+export const wgpuComputePipelineRelease: (a: number) => void;
+export const wgpuDeviceRelease: (a: number) => void;
+export const wgpuPipelineLayoutRelease: (a: number) => void;
+export const wgpuQueueRelease: (a: number) => void;
+export const wgpuRenderPassEncoderRelease: (a: number) => void;
+export const wgpuRenderPipelineRelease: (a: number) => void;
+export const wgpuSamplerRelease: (a: number) => void;
+export const wgpuShaderModuleRelease: (a: number) => void;
+export const wgpuTextureRelease: (a: number) => void;
+export const wgpuTextureViewRelease: (a: number) => void;
 export const _ZdlPvm: (a: number, b: number) => void;
 export const _ZNSt3__25mutex6unlockEv: (a: number) => void;
 export const __cxa_thread_atexit: (a: number, b: number, c: number) => number;

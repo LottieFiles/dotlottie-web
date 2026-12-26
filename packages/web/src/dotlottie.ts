@@ -5,12 +5,14 @@ import init, {
   Mode as CoreMode,
   Status as CoreStatus,
   DotLottiePlayerWasm,
+  has_shaders,
   register_font,
   set_script_threads,
   set_script_threads_url,
 } from './core/dotlottie-player';
 import type { EventListener, EventType } from './event-manager';
 import { EventManager } from './event-manager';
+import { gpuDeviceForShaders, mayHaveGpu } from './gpu-device';
 import { OffscreenObserver } from './offscreen-observer';
 import { CanvasResizeObserver } from './resize-observer';
 import { type ScriptAudio, ScriptAudioPlayer } from './script-audio';
@@ -155,6 +157,15 @@ export class DotLottie {
   private _loadGeneration = 0;
 
   protected _context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null;
+
+  // For the shaders of a script: undefined until a file has some, and null if there is no WebGPU.
+  private _shaderDevice: GPUDevice | null | undefined;
+
+  // Set if WebGPU draws all that this player shows, and not only the shaders. The first file has the
+  // say, for as long as the player lives: an engine draws in one way only, and so does a canvas.
+  private _shaderContext: GPUCanvasContext | null = null;
+
+  private _hasLoaded = false;
 
   private readonly _eventManager: EventManager;
 
@@ -380,8 +391,52 @@ export class DotLottie {
 
   protected _setupTarget(width: number, height: number): boolean {
     if (!this._dotLottieCore) return false;
+    if (this._shaderContext) return this._dotLottieCore.setup_wg_target(width, height);
 
     return this._dotLottieCore.setup_sw_target(width, height);
+  }
+
+  protected _hasShaders(data: ArrayBuffer): boolean {
+    return mayHaveGpu() && has_shaders(new Uint8Array(data));
+  }
+
+  // ── Shaders ────────────────────────────────────────────────────────────
+
+  private _loadWithShaders(data: ArrayBuffer): void {
+    const loadGeneration = this._loadGeneration;
+
+    gpuDeviceForShaders().then((device) => {
+      // Something else was loaded meanwhile, or this was destroyed.
+      if (loadGeneration !== this._loadGeneration || !this._dotLottieCore) {
+        device?.destroy();
+
+        return;
+      }
+
+      this._shaderDevice = device;
+      if (device) {
+        if (!this._hasLoaded) this._openShaderContext();
+        // Else the CPU draws, with what the shaders made as pictures.
+        if (!this._shaderContext) this._dotLottieCore.set_script_gpu(device);
+      }
+      this._loadFromData(data);
+    });
+  }
+
+  /** Has WebGPU draw on the canvas. If that is taken by another context, the CPU goes on to. */
+  private _openShaderContext(): void {
+    this._shaderContext?.unconfigure();
+    this._shaderContext = null;
+
+    if (!this._canvas || !this._dotLottieCore || !this._shaderDevice || !('getContext' in this._canvas)) return;
+
+    const context = this._canvas.getContext('webgpu') as GPUCanvasContext | null;
+
+    if (!context) return;
+
+    this._shaderContext = context;
+    this._dotLottieCore.set_webgpu_device(this._shaderDevice);
+    this._dotLottieCore.set_webgpu_surface(context);
   }
 
   // ── Event draining ─────────────────────────────────────────────────────
@@ -608,6 +663,13 @@ export class DotLottie {
       return;
     }
 
+    if (this._shaderDevice === undefined && data instanceof ArrayBuffer && this._hasShaders(data)) {
+      this._loadWithShaders(data);
+
+      return;
+    }
+
+    this._hasLoaded = true;
     this._syncCanvasSize();
     this._setupTarget(this._canvas.width, this._canvas.height);
 
@@ -1112,7 +1174,8 @@ export class DotLottie {
   }
 
   protected _draw(): void {
-    if (this._dotLottieCore === null || this._canvas === null) return;
+    // WebGPU has drawn it on the canvas already.
+    if (this._dotLottieCore === null || this._canvas === null || this._shaderContext) return;
 
     // Acquire the 2D context once, when the canvas exposes getContext. In non-browser
     // environments (e.g. Node with @napi-rs/canvas) HTMLCanvasElement/OffscreenCanvas don't
@@ -1252,6 +1315,11 @@ export class DotLottie {
 
   protected _setupRendererOnCanvas(): void {
     this._context = null;
+
+    if (!this._shaderContext) return;
+
+    this._openShaderContext();
+    if (!this._shaderContext) throw new Error('Failed to get WebGPU canvas context.');
   }
 
   private _stopAnimationLoop(): void {
@@ -1581,6 +1649,12 @@ export class DotLottie {
         console.warn('[dotlottie-web] Error freeing wasm core during destroy:', err);
       }
     }
+
+    // After what the engine has of it.
+    this._shaderContext?.unconfigure();
+    this._shaderContext = null;
+    this._shaderDevice?.destroy();
+    this._shaderDevice = null;
 
     this._eventManager.dispatch({
       type: 'destroy',

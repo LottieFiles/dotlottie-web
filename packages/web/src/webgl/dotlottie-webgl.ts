@@ -30,6 +30,11 @@ export class DotLottieWebGL extends DotLottie {
     return webGLWasmLoader().load();
   }
 
+  // Scripts have no shaders on WebGL, so they draw without.
+  protected override _hasShaders(): boolean {
+    return false;
+  }
+
   protected override _createCore(): CoreDotLottiePlayerWasm {
     applyScriptThreads({ set_script_threads, set_script_threads_url });
 

@@ -1854,10 +1854,6 @@ function __wbg_get_imports() {
             const ret = arg0[arg1 >>> 0];
             return ret;
         },
-        __wbg_grow_0c2781a3a5e8127e: function() { return handleError(function (arg0, arg1) {
-            const ret = arg0.grow(arg1 >>> 0);
-            return ret;
-        }, arguments); },
         __wbg_instanceof_ArrayBuffer_12cdaa4161423e6b: function(arg0) {
             let result;
             try {
