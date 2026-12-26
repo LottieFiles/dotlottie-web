@@ -310,6 +310,23 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
   @property({ attribute: false })
   public assetResolver: Config['assetResolver'];
 
+  /**
+   * Whether the script that a file names as its initial one starts. Used by the next `src` or `data`.
+   */
+  @property({
+    type: Boolean,
+    converter: {
+      fromAttribute: (value: string | null) => (value === null ? undefined : value !== 'false'),
+    },
+  })
+  public autoplayScripts: Config['autoplayScripts'];
+
+  /**
+   * Whether the page does not react to what a script hears. Used by the next `src` or `data`.
+   */
+  @property({ type: Boolean })
+  public captureInput: Config['captureInput'];
+
   @state()
   public dotLottie: T | null = null;
 
@@ -330,6 +347,8 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
       loop: this._loop,
       loopCount: this._loopCount,
       autoplay: this._autoplay,
+      autoplayScripts: this.autoplayScripts,
+      captureInput: this.captureInput,
       speed: this._speed,
       volume: this._volume,
       segment: this._segment,

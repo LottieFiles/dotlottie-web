@@ -8,6 +8,7 @@ import { Home } from './pages/home';
 import { List } from './pages/list';
 import { Perf } from './pages/perf';
 import { Playground } from './pages/playground';
+import { Scripts } from './pages/scripts';
 import store from './store';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
@@ -19,6 +20,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="/list" element={<List />} />
           <Route path="/perf-test" element={<Perf />} />
           <Route path="/playground" element={<Playground />} />
+          <Route path="/scripts" element={<Scripts />} />
           <Route path="/embed" element={<Embed />} />
         </Routes>
       </BrowserRouter>

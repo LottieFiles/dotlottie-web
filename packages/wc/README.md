@@ -87,17 +87,19 @@ You can also use the component directly via a npm CDN:
 
 The `dotlottie-wc` component accepts all configuration attributes of [`DotLottie`](../web/README.md#documentation) from `@lottiefiles/dotlottie-web`, allowing you to customize your animation as required.
 
-| Attribute         | Type                  | Description                                                                                      |
-| ----------------- | --------------------- | ------------------------------------------------------------------------------------------------ |
-| `src`             | string                | URL of the Lottie or DotLottie animation.                                                        |
-| `autoplay`        | boolean               | Automatically start the animation.                                                               |
-| `loop`            | boolean               | Loop the animation.                                                                              |
-| `speed`           | number                | Playback speed.                                                                                  |
-| `data`            | string                | Animation data as a string or ArrayBuffer for .lottie animations.                                |
-| `segment`         | Array                 | Animation segment as an array of two numbers (start frame and end frame).                        |
-| `mode`            | string                | Animation play mode (e.g., "forward", "bounce").                                                 |
-| `backgroundColor` | string                | Background color of the canvas. Accepts 6-digit or 8-digit hex color string (e.g., "#000000FF"). |
-| `renderConfig`    | Object (RenderConfig) | Configuration for rendering the animation.                                                       |
+| Attribute         | Type                  | Description                                                                                                     |
+| ----------------- | --------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `src`             | string                | URL of the Lottie or DotLottie animation.                                                                       |
+| `autoplay`        | boolean               | Automatically start the animation.                                                                              |
+| `loop`            | boolean               | Loop the animation.                                                                                             |
+| `speed`           | number                | Playback speed.                                                                                                 |
+| `data`            | string                | Animation data as a string or ArrayBuffer for .lottie animations.                                               |
+| `segment`         | Array                 | Animation segment as an array of two numbers (start frame and end frame).                                       |
+| `mode`            | string                | Animation play mode (e.g., "forward", "bounce").                                                                |
+| `backgroundColor` | string                | Background color of the canvas. Accepts 6-digit or 8-digit hex color string (e.g., "#000000FF").                |
+| `renderConfig`    | Object (RenderConfig) | Configuration for rendering the animation.                                                                      |
+| `autoplayScripts` | boolean               | Starts the script that the file names as its initial one once it is loaded. Set it to `false` to turn that off. |
+| `captureInput`    | boolean               | Keeps touches, the wheel and the arrow keys from also scrolling the page while a script runs.                   |
 
 ## RenderConfig
 

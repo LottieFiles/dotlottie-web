@@ -13,6 +13,8 @@ const dotLottieSrc = new URL('../../../fixtures/test.lottie', import.meta.url).h
 // eslint-disable-next-line node/no-unsupported-features/node-builtins
 const lottieSrc = new URL('../../../fixtures/test.json', import.meta.url).href;
 // eslint-disable-next-line node/no-unsupported-features/node-builtins
+const scriptSrc = new URL('../../web/tests/fixtures/scripts/alone.lottie', import.meta.url).href;
+// eslint-disable-next-line node/no-unsupported-features/node-builtins
 const smSrc = new URL('../../../fixtures/sm.lottie', import.meta.url).href;
 // eslint-disable-next-line no-secrets/no-secrets
 const multiSrc = 'https://lottie.host/294b684d-d6b4-4116-ab35-85ef566d4379/VkGHcqcMUI.lottie';
@@ -368,6 +370,26 @@ describe.each([
     expect(dotLottie?.speed).toBe(3);
     expect(dotLottie?.loop).toBe(false);
     expect(dotLottie?.mode).toBe('reverse');
+  });
+
+  test.each([undefined, false])('starts a script unless autoplayScripts is false: %s', async (autoplayScripts) => {
+    const onLoad = vi.fn();
+    const { container } = await render(
+      <Component
+        src={scriptSrc}
+        autoplayScripts={autoplayScripts}
+        captureInput
+        dotLottieRefCallback={(player) => player?.addEventListener('load', () => onLoad(player.isScriptRunning))}
+      />,
+    );
+
+    await vi.waitFor(() => expect(onLoad).toHaveBeenCalledWith(autoplayScripts ?? true));
+
+    const canvas = container.querySelector('canvas');
+
+    await vi.waitFor(() => expect(canvas?.style.touchAction).toBe(autoplayScripts === false ? '' : 'none'));
+    expect(canvas?.hasAttribute('captureinput')).toBe(false);
+    expect(canvas?.hasAttribute('autoplayscripts')).toBe(false);
   });
 
   test('applies the volume prop and its changes', async () => {

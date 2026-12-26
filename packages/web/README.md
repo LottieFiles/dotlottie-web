@@ -19,6 +19,9 @@
   * [What is dotLottie?](#what-is-dotlottie)
 * [Documentation](#documentation)
 * [Faster First Frame](#faster-first-frame)
+* [Scripts](#scripts)
+  * [Inputs](#inputs)
+  * [Threads](#threads)
 * [Strict Content-Security-Policy](#strict-content-security-policy)
 * [Supported Platforms](#supported-platforms)
   * [Browser Requirements](#browser-requirements)
@@ -73,6 +76,89 @@ import { DotLottie, isWasmSimdSupported } from '@lottiefiles/dotlottie-web';
 DotLottie.setWasmUrl(isWasmSimdSupported() ? '/dotlottie-player.simd.wasm' : '/dotlottie-player.wasm');
 ```
 
+## Scripts
+
+> Scripts are new, and what they can do may still change.
+
+A dotLottie file can hold scripts: small WebAssembly programs that draw over the animation, or by themselves, that hear the mouse, touches and the keyboard, and that play sounds. They cannot reach the page or the network. The one that the file names as its initial script starts once the file is loaded:
+
+```js
+const player = new DotLottie({
+  canvas: document.querySelector('canvas'),
+  src: 'game.lottie',
+  autoplayScripts: true, // The default. With false, no script starts by itself.
+  captureInput: false, // The default. With true, touches, the wheel and the arrow keys don't also scroll the page.
+});
+
+player.addEventListener('scriptError', ({ error }) => console.error(error));
+
+player.loadScript('game'); // Starts another one from the file, by its id.
+player.isScriptRunning; // true
+player.unloadScript();
+```
+
+* `play()`, `pause()` and `stop()` are for the animation. A script goes on until it is unloaded, fails, or other content is loaded. `freeze()` halts both, and so does scrolling the canvas out of view.
+* If a script fails, it is stopped and the animation plays on.
+* A script hears the keyboard once the canvas has the focus, which a click gives it. To let the Tab key reach it as well, set `tabindex="0"` on the canvas.
+* Browsers let a page make no sound before somebody clicks, taps or presses a key on it. What a script plays is heard from then on, from where it is by then. `setVolume()` is for scripts too.
+* With `DotLottieWorker`, `loadScript()` and `unloadScript()` return promises.
+
+### Inputs
+
+Inputs are the values that an app and a script share. The file's manifest lists them, with what it takes to show a control for each:
+
+```js
+player.addEventListener('load', () => {
+  const { inputs } = player.manifest.scripts.find(({ id }) => id === 'game');
+  // [{ id: 'speed', name: 'Speed', type: 'number', value: 200, min: 0, max: 500, step: 10, unit: 'px/s' }, …]
+});
+
+player.setScriptNumber('speed', 300);
+player.setScriptBoolean('night', true);
+player.setScriptColor('accent', '#FFC828');
+player.setScriptChoice('level', 4); // The `value` of one of its `options`
+player.setScriptText('player', 'Ada');
+player.setScriptNumbers('sales', [3, 0.5, 8]);
+player.fireScriptTrigger('restart');
+
+player.scriptInput('speed'); // 300
+
+// What the script sets, such as a score
+player.addEventListener('scriptInputChange', ({ id, value }) => {
+  if (id === 'score') localStorage.setItem('score', value);
+});
+```
+
+* What is set while no script runs is kept for the next one, which has it from its start on. So a saved game can be set right after `new DotLottie()`. For the script of another file, call `unloadScript()`, set its inputs, and then `load()`.
+* A setter returns `false` if the script that runs has no such input, or one of another kind, or a `readonly` one, which only the script sets.
+* An input that a script sets many times in a frame is told of once, as it is by the end of the frame.
+* Colors are read as numbers, `0xRRGGBBAA`.
+* With `DotLottieWorker` all of these return promises.
+
+### Threads
+
+A script can split the work of a frame over several threads, its jobs, and have workers do what takes longer than a frame, such as finding a path or making a level. The player starts the threads that this takes, shares them between all players and ends them with the last script that uses them. There is nothing to turn on, but what a page allows matters:
+
+| A page                                                                                       | Workers of scripts                   | Jobs                                 |
+| -------------------------------------------------------------------------------------------- | ------------------------------------ | ------------------------------------ |
+| Any                                                                                          | On other threads                     | One by one on the thread that draws  |
+| [Cross-origin isolated](https://developer.mozilla.org/docs/Web/API/Window/crossOriginIsolated) | On other threads                     | Over several threads                 |
+| Whose CSP allows no `blob:` workers                                                          | On the thread that draws, see [below](#strict-content-security-policy) | One by one on the thread that draws |
+
+A page is cross-origin isolated if it is served with these headers. They also keep it from loading what other sites don't share with it, so try them on the whole page first:
+
+```
+Cross-Origin-Opener-Policy: same-origin
+Cross-Origin-Embedder-Policy: require-corp
+```
+
+To leave more of the computer to the rest of your page, limit the threads before creating any player:
+
+```js
+DotLottie.setScriptThreads(2); // By default as many as there are cores, up to 8
+DotLottieWorker.setScriptThreads(2); // For each worker, that is for each `workerId`
+```
+
 ## Strict Content-Security-Policy
 
 `DotLottieWorker` starts its worker from a `blob:` URL by default, which needs `worker-src blob:`. If your CSP forbids that, self-host the worker script shipped at `@lottiefiles/dotlottie-web/dotlottie.worker.js` and point the player at it before constructing any instance:
@@ -85,6 +171,15 @@ DotLottieWorker.setWasmUrl('/js/dotlottie/dotlottie-player.wasm');
 ```
 
 The worker URL must be same-origin; browsers refuse cross-origin workers regardless of CSP. A URL-hosted worker inherits the page's CSP, so pair it with `setWasmUrl()` unless `connect-src` allows the jsdelivr/unpkg CDNs. Copy both files from the installed package on every upgrade so they match the runtime.
+
+The threads of [scripts](#threads) start from a `blob:` URL as well, in `DotLottie` too. Where that is forbidden scripts still run, but all on the thread that draws. To give them their threads, self-host `@lottiefiles/dotlottie-web/dotlottie.script-threads.js` in the same way:
+
+```js
+DotLottie.setScriptThreadsUrl('/js/dotlottie/dotlottie.script-threads.js');
+DotLottieWorker.setScriptThreadsUrl('/js/dotlottie/dotlottie.script-threads.js');
+```
+
+On a cross-origin isolated page, serve this file and `dotlottie.worker.js` with `Cross-Origin-Embedder-Policy: require-corp` too, or the browser refuses them.
 
 ## Supported Platforms
 

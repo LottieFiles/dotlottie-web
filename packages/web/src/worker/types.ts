@@ -11,6 +11,7 @@ import type {
   ReadyEvent,
   RenderErrorEvent,
   RenderEvent,
+  ScriptErrorEvent,
   StateMachineBooleanInputValueChangeEvent,
   StateMachineCustomEvent,
   StateMachineErrorEvent,
@@ -26,6 +27,10 @@ import type {
   StopEvent,
   UnfreezeEvent,
 } from '../event-manager';
+import type { ScriptAudioCall } from '../script-audio';
+import type { ScriptDeviceEvent } from '../script-device';
+import type { ScriptInputCall } from '../script-inputs';
+import type { ScriptThreads } from '../script-threads';
 import type {
   BezierPathSlotValue,
   ColorSlotValue,
@@ -35,6 +40,7 @@ import type {
   Mode,
   RenderConfig,
   ScalarSlotValue,
+  ScriptInputValue,
   SlotType,
   StateMachineConfig,
   TextSlotValue,
@@ -45,6 +51,10 @@ import type {
 import type { DotLottieInstanceState } from './dotlottie';
 
 export interface MethodParamsMap {
+  addScriptDeviceEvents: {
+    events: ScriptDeviceEvent[];
+    instanceId: string;
+  };
   animationSize: {
     instanceId: string;
   };
@@ -52,6 +62,7 @@ export interface MethodParamsMap {
     config: Config;
     height: number;
     instanceId: string;
+    scriptInputs: ScriptInputCall[];
     width: number;
   };
   destroy: {
@@ -69,15 +80,24 @@ export interface MethodParamsMap {
   load: {
     config: Omit<Config, 'canvas'>;
     instanceId: string;
+    /** For the script of this file, and not for the one that runs */
+    scriptInputs?: ScriptInputCall[];
   };
   loadAnimation: {
     animationId: string;
     instanceId: string;
   };
+  loadScript: {
+    instanceId: string;
+    scriptId: string;
+  };
   pause: {
     instanceId: string;
   };
   play: {
+    instanceId: string;
+  };
+  repeatScriptAudio: {
     instanceId: string;
   };
   registerFont: {
@@ -230,6 +250,7 @@ export interface MethodParamsMap {
   setWasmUrl: {
     url: string;
   };
+  setScriptThreads: ScriptThreads;
   stateMachineFireEvent: {
     instanceId: string;
     name: string;
@@ -347,6 +368,17 @@ export interface MethodParamsMap {
   unfreeze: {
     instanceId: string;
   };
+  unloadScript: {
+    instanceId: string;
+  };
+  scriptInput: {
+    id: string;
+    instanceId: string;
+  };
+  setScriptInput: {
+    input: ScriptInputCall;
+    instanceId: string;
+  };
 }
 
 export interface RpcRequest<T extends keyof MethodParamsMap> {
@@ -359,6 +391,7 @@ export interface RpcRequest<T extends keyof MethodParamsMap> {
 export type AnyRpcRequest = { [K in keyof MethodParamsMap]: RpcRequest<K> }[keyof MethodParamsMap];
 
 export interface MethodResultMap {
+  addScriptDeviceEvents: undefined;
   animationSize: {
     height: number;
     width: number;
@@ -374,6 +407,7 @@ export interface MethodResultMap {
   getTransform: Transform | undefined;
   load: undefined;
   loadAnimation: undefined;
+  loadScript: boolean;
   onComplete: {
     event: CompleteEvent;
     instanceId: string;
@@ -420,6 +454,18 @@ export interface MethodResultMap {
   };
   onRenderError: {
     event: RenderErrorEvent;
+    instanceId: string;
+  };
+  onScriptAudio: {
+    call: ScriptAudioCall;
+    instanceId: string;
+  };
+  onScriptError: {
+    event: ScriptErrorEvent;
+    instanceId: string;
+  };
+  onScriptInputChanges: {
+    changes: Array<{ id: string; value: ScriptInputValue }>;
     instanceId: string;
   };
   onStateMachineBooleanInputValueChange: {
@@ -507,6 +553,7 @@ export interface MethodResultMap {
   setMode: undefined;
   setRenderConfig: undefined;
   setSegment: undefined;
+  repeatScriptAudio: undefined;
   resetSegment: undefined;
   setSpeed: undefined;
   setVolume: undefined;
@@ -516,6 +563,7 @@ export interface MethodResultMap {
   setUseFrameInterpolation: undefined;
   setViewport: boolean;
   setWasmUrl: undefined;
+  setScriptThreads: undefined;
   stateMachineFireEvent: undefined;
   stateMachineGet: string;
   stateMachineGetActiveId: string;
@@ -545,6 +593,9 @@ export interface MethodResultMap {
   stateMachineStop: boolean;
   stop: undefined;
   unfreeze: undefined;
+  unloadScript: undefined;
+  scriptInput: ScriptInputValue | undefined;
+  setScriptInput: boolean;
 }
 
 export interface RpcResponse<U extends keyof MethodResultMap> {

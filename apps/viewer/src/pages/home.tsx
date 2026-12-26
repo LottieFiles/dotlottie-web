@@ -80,6 +80,13 @@ export const Home = (): JSX.Element => {
                 <Link to="/playground" className="p-2 font-bold rounded-lg bg-subtle hover:bg-hover whitespace-nowrap">
                   Playground
                 </Link>
+                {/* Not a Link: that page is loaded with headers of its own. */}
+                <a
+                  href={`${import.meta.env.BASE_URL}scripts`}
+                  className="p-2 font-bold rounded-lg bg-subtle hover:bg-hover whitespace-nowrap"
+                >
+                  Scripts
+                </a>
                 <Link to="/perf-test" className="p-2 font-bold rounded-lg bg-subtle hover:bg-hover whitespace-nowrap">
                   Performance
                 </Link>

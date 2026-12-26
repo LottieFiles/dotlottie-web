@@ -18,7 +18,11 @@ export default defineConfig({
     exclude: ['tests/**/*.node.{test,spec}.ts'],
     browser: {
       enabled: true,
-      provider: playwright(),
+      // The whole browser also without a window, as the small one for that has no WebGPU and tests
+      // of shaders would be skipped. And no sound comes out, so none waits for a device that hangs.
+      provider: playwright({
+        launchOptions: { args: ['--enable-unsafe-webgpu', '--disable-audio-output'], channel: 'chromium' },
+      }),
       instances: [{ browser: 'chromium' }],
       screenshotFailures: false,
     },

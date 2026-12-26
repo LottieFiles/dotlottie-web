@@ -33,7 +33,7 @@ export default [
 
       await fs.promises.mkdir(dir, { recursive: true });
       await Promise.all(
-        ['dotlottie-player.wasm', 'dotlottie-player.simd.wasm'].map((file) =>
+        ['dotlottie-player.wasm', 'dotlottie-player.simd.wasm', 'dotlottie.script-threads.js'].map((file) =>
           fs.promises.copyFile(path.resolve(__dirname, 'src/core', file), path.resolve(dir, file)),
         ),
       );

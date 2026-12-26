@@ -15,6 +15,8 @@ import type {
   ReadyEvent,
   RenderErrorEvent,
   RenderEvent,
+  ScriptErrorEvent,
+  ScriptInputChangeEvent,
   StateMachineBooleanInputValueChangeEvent,
   StateMachineCustomEvent,
   StateMachineErrorEvent,
@@ -31,10 +33,16 @@ import type {
   UnfreezeEvent,
 } from '../event-manager';
 
+import { ScriptAudioSender } from '../script-audio';
+
 import type { DotLottieInstanceState } from './dotlottie';
 import type { MethodParamsMap, MethodResultMap, RpcRequest, RpcResponse } from './types';
 
 const instancesMap = new Map<string, DotLottie>();
+const audioMap = new Map<string, ScriptAudioSender>();
+
+/** What scripts set since the last message of it. Those of a frame go in one. */
+const scriptInputChanges = new Map<string, MethodResultMap['onScriptInputChanges']['changes']>();
 
 const eventHandlerMap: Record<EventType, (instanceId: string) => (event: Event) => void> = {
   ready: (instanceId: string) => (event) => {
@@ -216,6 +224,43 @@ const eventHandlerMap: Record<EventType, (instanceId: string) => (event: Event) 
     };
 
     self.postMessage(response);
+  },
+  scriptError: (instanceId: string) => (event: Event) => {
+    const scriptErrorEvent = event as ScriptErrorEvent;
+    const response: RpcResponse<'onScriptError'> = {
+      id: '',
+      method: 'onScriptError',
+      result: {
+        instanceId,
+        event: scriptErrorEvent,
+      },
+    };
+
+    self.postMessage(response);
+  },
+  scriptInputChange: (instanceId: string) => (event: Event) => {
+    const { id, value } = event as ScriptInputChangeEvent;
+    const waiting = scriptInputChanges.get(instanceId);
+
+    if (waiting) {
+      waiting.push({ id, value });
+
+      return;
+    }
+
+    const changes = [{ id, value }];
+
+    scriptInputChanges.set(instanceId, changes);
+    queueMicrotask(() => {
+      const response: RpcResponse<'onScriptInputChanges'> = {
+        id: '',
+        method: 'onScriptInputChanges',
+        result: { changes, instanceId },
+      };
+
+      scriptInputChanges.delete(instanceId);
+      self.postMessage(response);
+    });
   },
   stateMachineStart: (instanceId: string) => (event: Event) => {
     const stateMachineStartEvent = event as StateMachineStartEvent;
@@ -449,6 +494,7 @@ const commands: {
       segment: instance.segment,
       layout: instance.layout,
       isReady: instance.isReady,
+      isScriptRunning: instance.isScriptRunning,
       manifest: instance.manifest,
     };
 
@@ -806,12 +852,27 @@ const commands: {
 
     const instance = new DotLottie(config);
 
+    for (const input of request.params.scriptInputs) instance.applyScriptInput(input);
+
     if (instance.canvas) {
       instance.canvas.height = height;
       instance.canvas.width = width;
     }
 
     instancesMap.set(instanceId, instance);
+
+    const audio = new ScriptAudioSender((call, transfer) => {
+      const response: RpcResponse<'onScriptAudio'> = {
+        id: '',
+        method: 'onScriptAudio',
+        result: { call, instanceId },
+      };
+
+      self.postMessage(response, { transfer });
+    });
+
+    audioMap.set(instanceId, audio);
+    instance.setScriptAudio(audio);
 
     const events: EventType[] = [
       'complete',
@@ -828,6 +889,8 @@ const commands: {
       'unfreeze',
       'render',
       'ready',
+      'scriptError',
+      'scriptInputChange',
       'stateMachineStart',
       'stateMachineStop',
       'stateMachineTransition',
@@ -860,6 +923,7 @@ const commands: {
     instance.destroy();
 
     instancesMap.delete(instanceId);
+    audioMap.delete(instanceId);
   },
   freeze: (request) => {
     const instanceId = request.params.instanceId;
@@ -882,6 +946,11 @@ const commands: {
       throw new Error(`Instance with id ${instanceId} does not exist.`);
     }
 
+    if (request.params.scriptInputs?.length) {
+      instance.unloadScript();
+      for (const input of request.params.scriptInputs) instance.applyScriptInput(input);
+    }
+
     instance.load(config);
   },
   loadAnimation: (request) => {
@@ -895,6 +964,39 @@ const commands: {
     }
 
     instance.loadAnimation(animationId);
+  },
+  loadScript: (request) => {
+    const instanceId = request.params.instanceId;
+    const scriptId = request.params.scriptId;
+
+    const instance = instancesMap.get(instanceId);
+
+    if (!instance) {
+      throw new Error(`Instance with id ${instanceId} does not exist.`);
+    }
+
+    return instance.loadScript(scriptId);
+  },
+  unloadScript: (request) => {
+    const instanceId = request.params.instanceId;
+
+    const instance = instancesMap.get(instanceId);
+
+    if (!instance) {
+      throw new Error(`Instance with id ${instanceId} does not exist.`);
+    }
+
+    instance.unloadScript();
+  },
+  scriptInput: (request) => instancesMap.get(request.params.instanceId)?.scriptInput(request.params.id),
+  setScriptInput: (request) =>
+    instancesMap.get(request.params.instanceId)?.applyScriptInput(request.params.input) ?? false,
+  addScriptDeviceEvents: (request) => {
+    // What was sent as the instance was destroyed is of no use.
+    instancesMap.get(request.params.instanceId)?.addScriptDeviceEvents(request.params.events);
+  },
+  repeatScriptAudio: (request) => {
+    audioMap.get(request.params.instanceId)?.repeat();
   },
   setTheme: (request) => {
     const instanceId = request.params.instanceId;
@@ -1247,6 +1349,10 @@ const commands: {
     }
 
     instance.setUseFrameInterpolation(useFrameInterpolation);
+  },
+  setScriptThreads: (request) => {
+    if (request.params.count) DotLottie.setScriptThreads(request.params.count);
+    if (request.params.url) DotLottie.setScriptThreadsUrl(request.params.url);
   },
   setWasmUrl: (request) => {
     DotLottie.setWasmUrl(request.params.url);

@@ -1,11 +1,13 @@
 import { IS_BROWSER, PACKAGE_NAME, PACKAGE_VERSION } from '../constants';
 import type { DotLottiePlayerWasm as CoreDotLottiePlayerWasm } from '../core/dotlottie-player';
 import { DotLottie } from '../dotlottie';
+import { applyScriptThreads } from '../script-threads';
 import type { WebGPUConfig } from '../types';
 import { getDefaultDPR } from '../utils';
 import { createWasmLoader } from '../wasm-loader';
 
-import init, { DotLottiePlayerWasm } from './dotlottie-player';
+import init, { DotLottiePlayerWasm, set_script_threads, set_script_threads_url } from './dotlottie-player';
+import { deviceLosses, watchGpuDevice } from './gpu-device';
 
 let webGPUWasmLoaderSingleton: ReturnType<typeof createWasmLoader> | null = null;
 
@@ -26,6 +28,10 @@ export class DotLottieWebGPU extends DotLottie {
 
   private _deviceOwned: boolean = false;
 
+  private readonly _mayAskForDevice = deviceLosses();
+
+  private _isDestroyed = false;
+
   private readonly _userDevice: GPUDevice | undefined;
 
   public constructor(config: WebGPUConfig) {
@@ -42,24 +48,13 @@ export class DotLottieWebGPU extends DotLottie {
         throw new Error('WebGPU is not supported in this browser.');
       }
 
-      const adapter = await navigator.gpu.requestAdapter();
+      const device = await this._requestDevice();
 
-      if (!adapter) {
-        throw new Error('Failed to get WebGPU adapter.');
+      if (this._isDestroyed) {
+        device.destroy();
+
+        return;
       }
-
-      const device = await adapter.requestDevice();
-
-      device.addEventListener('uncapturederror', (ev: Event) => {
-        const error = (ev as unknown as { error?: GPUError }).error;
-        console.error('[dotlottie-web] WebGPU uncaptured error:', error?.message ?? error);
-      });
-
-      device.lost.then((info) => {
-        if (info.reason !== 'destroyed') {
-          console.error(`[dotlottie-web] WebGPU device lost: reason=${info.reason} msg=${info.message}`);
-        }
-      });
 
       this._gpuDevice = device;
       this._deviceOwned = true;
@@ -69,7 +64,48 @@ export class DotLottieWebGPU extends DotLottie {
     }
   }
 
+  private async _requestDevice(): Promise<GPUDevice> {
+    const adapter = await navigator.gpu.requestAdapter();
+
+    if (!adapter) {
+      throw new Error('Failed to get WebGPU adapter.');
+    }
+
+    const device = await adapter.requestDevice();
+    watchGpuDevice(device, () => {
+      this._replaceDevice(device).catch((error: unknown) => {
+        console.error('[dotlottie-web] No other WebGPU device:', error);
+      });
+    });
+
+    return device;
+  }
+
+  /** Goes on with another device after this one was lost. */
+  private async _replaceDevice(lost: GPUDevice): Promise<void> {
+    if (this._gpuDevice !== lost || !this._mayAskForDevice()) return;
+
+    const device = await this._requestDevice();
+
+    // It was destroyed meanwhile.
+    if (this._gpuDevice !== lost) {
+      device.destroy();
+
+      return;
+    }
+
+    this._gpuDevice = device;
+    this._loadAgain(() => this._setupRendererOnCanvas());
+  }
+
+  // A device that the app made is the app's to replace.
+  protected override _mayLoadAgain(): boolean {
+    return this._deviceOwned;
+  }
+
   protected override _createCore(): CoreDotLottiePlayerWasm {
+    applyScriptThreads({ set_script_threads, set_script_threads_url });
+
     return new DotLottiePlayerWasm() as unknown as CoreDotLottiePlayerWasm;
   }
 
@@ -159,6 +195,7 @@ export class DotLottieWebGPU extends DotLottie {
   }
 
   public override destroy(): void {
+    this._isDestroyed = true;
     if (this._gpuContext) {
       this._gpuContext.unconfigure();
       this._gpuContext = null;

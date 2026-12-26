@@ -3,6 +3,10 @@ import type { EventListener, EventType, FrameEvent, StateMachineInternalMessage 
 import { EventManager } from '../event-manager';
 import { OffscreenObserver } from '../offscreen-observer';
 import { CanvasResizeObserver } from '../resize-observer';
+import { type ScriptAudioCall, ScriptAudioPlayer } from '../script-audio';
+import { listenForScriptDevice } from '../script-device';
+import { type ScriptInputCall, scriptColor } from '../script-inputs';
+import { checkScriptThreads, checkScriptThreadsUrl, type ScriptThreads } from '../script-threads';
 import type {
   BezierPathSlotValue,
   ColorSlotValue,
@@ -14,6 +18,7 @@ import type {
   Mode,
   RenderConfig,
   ScalarSlotValue,
+  ScriptInputValue,
   SlotType,
   StateMachineConfig,
   TextSlotValue,
@@ -68,6 +73,7 @@ export interface DotLottieInstanceState {
   isPaused: boolean;
   isPlaying: boolean;
   isReady: boolean;
+  isScriptRunning: boolean;
   isStopped: boolean;
   layout: Layout | undefined;
   loop: boolean;
@@ -93,6 +99,8 @@ function workerManager(): WorkerManager {
       worker.postMessage(createRpcRequest('setWasmUrl', { url: workerWasmUrl }));
     }
 
+    if (workerScriptThreads) worker.postMessage(createRpcRequest('setScriptThreads', workerScriptThreads));
+
     workerFonts?.forEach((fontSource, fontName) => {
       worker.postMessage(createRpcRequest('registerFont', { fontName, fontSource }));
     });
@@ -110,6 +118,7 @@ function createRpcRequest<T extends keyof MethodParamsMap>(method: T, params: Me
 }
 
 let workerWasmUrl = '';
+let workerScriptThreads: ScriptThreads | undefined;
 let workerFonts: Map<string, string | ArrayBuffer | Uint8Array> | undefined;
 
 const canvasRegistry = new Map<HTMLCanvasElement, CanvasRegistryEntry>();
@@ -195,6 +204,7 @@ export class DotLottieWorker {
     layout: undefined,
     marker: '',
     isReady: false,
+    isScriptRunning: false,
     manifest: null,
   };
 
@@ -216,6 +226,18 @@ export class DotLottieWorker {
   private _boundOnPointerEnter: ((event: PointerEvent) => void) | null = null;
 
   private _boundOnPointerLeave: ((event: PointerEvent) => void) | null = null;
+
+  private _captureInput = false;
+
+  private _stopScriptDevice: (() => void) | null = null;
+
+  // What was set for a script before the worker was told to make the player, and null from then on.
+  private _earlyScriptInputs: ScriptInputCall[] | null = [];
+
+  // Until the first message of this facade is posted, which the others are to go after.
+  private _opening: Promise<void> | null = null;
+
+  private _scriptAudio: ScriptAudioPlayer | null = null;
 
   private _pendingConfig: Config | null = null;
 
@@ -272,6 +294,26 @@ export class DotLottieWorker {
   private async _handleWorkerEvent(event: MessageEvent): Promise<void> {
     if (this._retired) return;
 
+    const audio = event.data as RpcResponse<'onScriptAudio'>;
+
+    if (audio.method === 'onScriptAudio') {
+      if (audio.result.instanceId === this._id) this._playScriptAudio(audio.result.call);
+
+      return;
+    }
+
+    const inputs = event.data as RpcResponse<'onScriptInputChanges'>;
+
+    if (inputs.method === 'onScriptInputChanges') {
+      if (inputs.result.instanceId === this._id) {
+        for (const change of inputs.result.changes) {
+          this._eventManager.dispatch({ type: 'scriptInputChange', ...change });
+        }
+      }
+
+      return;
+    }
+
     const rpcResponse: RpcResponse<
       | 'onComplete'
       | 'onLoad'
@@ -287,6 +329,7 @@ export class DotLottieWorker {
       | 'onRenderError'
       | 'onReady'
       | 'onLoop'
+      | 'onScriptError'
       | 'onStateMachineStart'
       | 'onStateMachineStop'
       | 'onStateMachineTransition'
@@ -387,6 +430,11 @@ export class DotLottieWorker {
         this._eventManager.dispatch(rpcResponse.result.event);
       }
 
+      if (rpcResponse.method === 'onScriptError' && rpcResponse.result.instanceId === this._id) {
+        await this._updateDotLottieInstanceState();
+        this._eventManager.dispatch(rpcResponse.result.event);
+      }
+
       if (rpcResponse.method === 'onStateMachineStart' && rpcResponse.result.instanceId === this._id) {
         await this._updateDotLottieInstanceState();
         this._setupStateMachineListeners();
@@ -474,14 +522,18 @@ export class DotLottieWorker {
   }
 
   private async _createInstance(config: Config): Promise<void> {
-    if (!this._canvas) {
+    const canvas = this._canvas;
+
+    if (!canvas) {
       return;
     }
 
+    this._captureInput = config.captureInput ?? false;
+
     let offscreen: OffscreenCanvas;
 
-    if (isHTMLCanvas(this._canvas)) {
-      const entry = canvasRegistry.get(this._canvas);
+    if (isHTMLCanvas(canvas)) {
+      const entry = canvasRegistry.get(canvas);
 
       if (entry && entry.workerId === this._workerId) {
         await this._adopt(entry, config);
@@ -491,29 +543,32 @@ export class DotLottieWorker {
 
       // A registered canvas with a different workerId falls through: an OffscreenCanvas
       // cannot move between workers, so the transfer below throws as before.
-      offscreen = this._canvas.transferControlToOffscreen();
+      offscreen = canvas.transferControlToOffscreen();
 
-      canvasRegistry.set(this._canvas, {
+      canvasRegistry.set(canvas, {
         destroyTimer: null,
         facade: this,
         instanceId: this._id,
         workerId: this._workerId,
       });
     } else {
-      offscreen = this._canvas;
+      offscreen = canvas;
     }
 
-    const { instanceId } = await this._sendMessage(
-      'create',
-      {
-        instanceId: this._id,
-        config: {
-          ...toWorkerConfig(config),
-          canvas: offscreen as unknown as HTMLCanvasElement,
+    const { instanceId } = await this._open((scriptInputs) =>
+      this._post(
+        'create',
+        {
+          instanceId: this._id,
+          scriptInputs,
+          config: {
+            ...toWorkerConfig(config),
+            canvas: offscreen as unknown as HTMLCanvasElement,
+          },
+          ...getCanvasSize(canvas, config.renderConfig?.devicePixelRatio || getDefaultDPR()),
         },
-        ...getCanvasSize(this._canvas, config.renderConfig?.devicePixelRatio || getDefaultDPR()),
-      },
-      [offscreen],
+        [offscreen],
+      ),
     );
 
     if (instanceId !== this._id) {
@@ -551,7 +606,7 @@ export class DotLottieWorker {
 
     const { canvas: _adoptedCanvas, ...loadConfig } = toWorkerConfig(config);
 
-    await this._sendMessage('load', { config: loadConfig, instanceId: this._id });
+    await this._open((scriptInputs) => this._post('load', { config: loadConfig, instanceId: this._id, scriptInputs }));
     await this._updateDotLottieInstanceState();
   }
 
@@ -566,6 +621,8 @@ export class DotLottieWorker {
 
     this._created = false;
 
+    this._stopListeningForScript();
+    this._scriptAudio?.end();
     this._cleanupStateMachineListeners();
     this._eventManager.dispatch({ type: 'destroy' });
     this._eventManager.removeAllEventListeners();
@@ -586,6 +643,14 @@ export class DotLottieWorker {
 
   public get isPlaying(): boolean {
     return this._dotLottieInstanceState.isPlaying;
+  }
+
+  /**
+   * Indicates whether a script is running, over the animation or by itself.
+   * It runs until it fails, is unloaded, or other content is loaded, also while the animation is paused.
+   */
+  public get isScriptRunning(): boolean {
+    return this._dotLottieInstanceState.isScriptRunning;
   }
 
   public get isPaused(): boolean {
@@ -892,6 +957,9 @@ export class DotLottieWorker {
       return;
     }
 
+    this._stopListeningForScript();
+    this._captureInput = config.captureInput ?? false;
+
     await this._sendMessage('load', { config: toWorkerConfig(config), instanceId: this._id });
     await this._updateDotLottieInstanceState();
   }
@@ -994,6 +1062,154 @@ export class DotLottieWorker {
 
     await this._sendMessage('loadAnimation', { animationId, instanceId: this._id });
     await this._updateDotLottieInstanceState();
+  }
+
+  /**
+   * Starts a script of the loaded dotLottie file, over the animation or by itself. It replaces the
+   * one that runs. Use this to choose one, or with autoplayScripts set to false.
+   * If it cannot be started a 'scriptError' event says why, and then none runs.
+   * @param scriptId - ID of the script to start (must exist in the manifest)
+   * @returns Promise of whether the script was started
+   */
+  public async loadScript(scriptId: string): Promise<boolean> {
+    if (!this._created) return false;
+
+    const started = await this._sendMessage('loadScript', { instanceId: this._id, scriptId });
+
+    await this._updateDotLottieInstanceState();
+
+    return started;
+  }
+
+  /**
+   * Stops the script that runs, if there is one, and clears what it drew.
+   */
+  public async unloadScript(): Promise<void> {
+    if (!this._created) return;
+
+    await this._sendMessage('unloadScript', { instanceId: this._id });
+    await this._updateDotLottieInstanceState();
+  }
+
+  /**
+   * Sets a number that the script has as an input. The script has it in its next frame.
+   *
+   * Inputs that are set while no script runs are kept for the next one, which has them from its
+   * start on: set a saved game, say, right after the player is made. While a script runs, what it
+   * does not have as an input, or not of this kind, or only as a readonly one, is not set.
+   * @param id - ID of the input, as in the manifest
+   * @param value - The number
+   * @returns Promise of whether it was set
+   */
+  public async setScriptNumber(id: string, value: number): Promise<boolean> {
+    return this._setScriptInput(['number', id, value]);
+  }
+
+  /**
+   * Sets an input of the script that is on or off. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @param value - Whether it is on
+   * @returns Promise of whether it was set
+   */
+  public async setScriptBoolean(id: string, value: boolean): Promise<boolean> {
+    return this._setScriptInput(['boolean', id, value]);
+  }
+
+  /**
+   * Sets an input of the script that is a color. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @param value - `'#RRGGBB'`, `'#RRGGBBAA'` or a number, `0xRRGGBBAA`
+   * @returns Promise of whether it was set
+   */
+  public async setScriptColor(id: string, value: number | string): Promise<boolean> {
+    return this._setScriptInput(['color', id, scriptColor(value)]);
+  }
+
+  /**
+   * Sets an input of the script that is one of some options. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @param value - The `value` of the option
+   * @returns Promise of whether it was set
+   */
+  public async setScriptChoice(id: string, value: number): Promise<boolean> {
+    return this._setScriptInput(['choice', id, value]);
+  }
+
+  /**
+   * Sets an input of the script that is a text. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @param value - The text
+   * @returns Promise of whether it was set
+   */
+  public async setScriptText(id: string, value: string): Promise<boolean> {
+    return this._setScriptInput(['text', id, value]);
+  }
+
+  /**
+   * Sets an input of the script that is a list of numbers. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @param value - The numbers
+   * @returns Promise of whether it was set
+   */
+  public async setScriptNumbers(id: string, value: ArrayLike<number>): Promise<boolean> {
+    return this._setScriptInput(['numbers', id, Float32Array.from(value)]);
+  }
+
+  /**
+   * Fires a trigger of the script. See setScriptNumber().
+   * @param id - ID of the input, as in the manifest
+   * @returns Promise of whether it was fired
+   */
+  public async fireScriptTrigger(id: string): Promise<boolean> {
+    return this._setScriptInput(['trigger', id]);
+  }
+
+  /**
+   * What an input of the running script is now, whoever set it. A color is a number, `0xRRGGBBAA`.
+   * To hear of what the script sets, listen to 'scriptInputChange'.
+   * @param id - ID of the input, as in the manifest
+   * @returns Promise of the value, undefined if the script that runs has no such input
+   */
+  public async scriptInput(id: string): Promise<ScriptInputValue | undefined> {
+    if (!this._created) return undefined;
+
+    return this._sendMessage('scriptInput', { id, instanceId: this._id });
+  }
+
+  private async _setScriptInput(input: ScriptInputCall): Promise<boolean> {
+    if (this._retired) return false;
+    if (!this._earlyScriptInputs) return this._sendMessage('setScriptInput', { input, instanceId: this._id });
+
+    this._earlyScriptInputs.push(input);
+
+    return true;
+  }
+
+  /*
+    Posts the first message of this facade, at the end of the turn that made it, with what was set
+    for a script in that turn: a file that is there already starts its script before the worker
+    reads another message. All else that is sent in that turn goes after it.
+  */
+  private async _open<T>(send: (scriptInputs: ScriptInputCall[]) => Promise<T>): Promise<T> {
+    let opened = (): void => {};
+
+    this._opening = new Promise((resolve) => {
+      opened = resolve;
+    });
+
+    await Promise.resolve();
+
+    const scriptInputs = this._earlyScriptInputs ?? [];
+
+    this._earlyScriptInputs = null;
+
+    try {
+      return send(scriptInputs);
+    } finally {
+      // It is posted, and only its answer is not there yet.
+      this._opening = null;
+      opened();
+    }
   }
 
   public async setLayout(layout: Layout): Promise<void> {
@@ -1121,6 +1337,36 @@ export class DotLottieWorker {
     const result = await this._sendMessage('getDotLottieInstanceState', { instanceId: this._id });
 
     this._dotLottieInstanceState = result.state;
+    this._updateScriptDevice();
+  }
+
+  /** Listens to the canvas while a script runs, and only then. */
+  private _updateScriptDevice(): void {
+    if (!this._created || !this.isScriptRunning) {
+      this._stopListeningForScript();
+    } else if (IS_BROWSER && isHTMLCanvas(this._canvas)) {
+      this._stopScriptDevice ??= listenForScriptDevice(this._canvas, this._captureInput, (events) => {
+        this._sendMessage('addScriptDeviceEvents', { events, instanceId: this._id }).catch(() => {});
+      });
+    }
+  }
+
+  /** The worker cannot make a sound, so what the script plays there is played here. */
+  private _playScriptAudio([name, ...args]: ScriptAudioCall): void {
+    if (typeof AudioContext === 'undefined') return;
+
+    this._scriptAudio ??= new ScriptAudioPlayer();
+
+    const call = this._scriptAudio[name] as (...given: typeof args) => boolean | undefined;
+
+    if (call.apply(this._scriptAudio, args)) {
+      this._sendMessage('repeatScriptAudio', { instanceId: this._id }).catch(() => {});
+    }
+  }
+
+  private _stopListeningForScript(): void {
+    this._stopScriptDevice?.();
+    this._stopScriptDevice = null;
   }
 
   public markers(): Marker[] {
@@ -1173,6 +1419,16 @@ export class DotLottieWorker {
     params: MethodParamsMap[T],
     transfer?: Transferable[],
   ): Promise<MethodResultMap[T]> {
+    if (this._opening) await this._opening;
+
+    return this._post(method, params, transfer);
+  }
+
+  private async _post<T extends keyof MethodParamsMap>(
+    method: T,
+    params: MethodParamsMap[T],
+    transfer?: Transferable[],
+  ): Promise<MethodResultMap[T]> {
     const rpcRequest = createRpcRequest(method, params);
 
     return new Promise((resolve, reject) => {
@@ -1217,6 +1473,36 @@ export class DotLottieWorker {
 
     // New workers receive the current URL during initialization.
     workerManager().broadcastMessage(createRpcRequest('setWasmUrl', { url: workerWasmUrl }));
+  }
+
+  /**
+   * Limits how many threads the scripts of all players of a worker use, the one that they draw on
+   * included. Unless this is called it is as many as there are cores, up to 8. With 1, scripts do
+   * the jobs of a frame on the thread that draws. Their workers have one thread at least.
+   *
+   * Call this before creating any player instances.
+   * @param count - The most threads to use
+   */
+  public static setScriptThreads(count: number): void {
+    checkScriptThreads(count);
+    workerScriptThreads = { ...workerScriptThreads, count };
+    workerManager().broadcastMessage(createRpcRequest('setScriptThreads', workerScriptThreads));
+  }
+
+  /**
+   * Has the threads of scripts loaded from a self-hosted copy of `dotlottie.script-threads.js`,
+   * for a page whose Content-Security-Policy allows no `blob:` in `worker-src`. Without it such a
+   * page still runs scripts, but on the thread that draws, where their workers hold up frames.
+   *
+   * The file is shipped as `@lottiefiles/dotlottie-web/dotlottie.script-threads.js`, has to be of
+   * the same version as the player, and must be served from the same origin as the page. Call this
+   * before creating any player instances.
+   * @param url - URL pointing to the self-hosted file
+   */
+  public static setScriptThreadsUrl(url: string): void {
+    checkScriptThreadsUrl(url);
+    workerScriptThreads = { ...workerScriptThreads, url: resolveUrl(url) };
+    workerManager().broadcastMessage(createRpcRequest('setScriptThreads', workerScriptThreads));
   }
 
   /**
@@ -1472,10 +1758,10 @@ export class DotLottieWorker {
 
   /**
    * @experimental
-   * Override the current state of the state machine
+   * @deprecated The engine no longer supports this. It does nothing and returns false.
    * @param state - The state to override to
    * @param immediate - Whether to immediately transition to the state
-   * @returns true if the state override was successful
+   * @returns Promise of false
    */
   public async stateMachineOverrideState(state: string, immediate: boolean = false): Promise<boolean> {
     if (!this._created) return false;

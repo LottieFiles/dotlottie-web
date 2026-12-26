@@ -29,7 +29,13 @@ export const DotLottieVue = defineComponent({
   props: {
     animationId: { type: String as PropType<DotLottieVueProps['animationId']>, required: false },
     autoplay: { type: Boolean as PropType<DotLottieVueProps['autoplay']>, required: false },
+    autoplayScripts: {
+      type: Boolean as PropType<DotLottieVueProps['autoplayScripts']>,
+      required: false,
+      default: undefined,
+    },
     backgroundColor: { type: String as PropType<DotLottieVueProps['backgroundColor']>, required: false },
+    captureInput: { type: Boolean as PropType<DotLottieVueProps['captureInput']>, required: false },
     data: { type: [String, ArrayBuffer] as PropType<DotLottieVueProps['data']>, required: false },
     loop: { type: Boolean as PropType<DotLottieVueProps['loop']>, required: false },
     loopCount: { type: Number as PropType<DotLottieVueProps['loopCount']>, required: false },
@@ -112,6 +118,8 @@ export const DotLottieVue = defineComponent({
         marker: marker?.value,
         mode: mode?.value,
         autoplay: shouldAutoplay.value,
+        autoplayScripts: props.autoplayScripts,
+        captureInput: props.captureInput,
         renderConfig: renderConfig?.value,
         segment: segment?.value,
         speed: speed?.value,

@@ -116,6 +116,11 @@ export interface Config {
    */
   autoplay?: boolean;
   /**
+   * Start the script that a dotLottie file names as its initial one once the file is loaded.
+   * Defaults to true. Set to false to start one yourself with loadScript(), or none.
+   */
+  autoplayScripts?: boolean;
+  /**
    * Background color as a CSS color string (e.g., '#FFFFFF' or 'transparent').
    * Applied to the canvas element or as a fill behind the animation.
    */
@@ -125,6 +130,11 @@ export interface Config {
    * Can be HTMLCanvasElement, OffscreenCanvas, or custom RenderSurface with dimensions.
    */
   canvas?: HTMLCanvasElement | OffscreenCanvas | RenderSurface;
+  /**
+   * Keep touches, the wheel and the arrow keys from also scrolling or zooming the page while a script runs.
+   * Defaults to false. A script hears of them either way.
+   */
+  captureInput?: boolean;
   /**
    * Animation data to load directly.
    * Use this to load from a string, ArrayBuffer, or parsed JSON instead of fetching from src.
@@ -248,6 +258,34 @@ export interface StateMachineConfig {
   };
 }
 
+/** What an input of a script is. A color is a number, `0xRRGGBBAA`. */
+export type ScriptInputValue = boolean | number | string | Float32Array;
+
+/**
+ * An input of a script, with what it takes to show a control for it. `value` is what it starts with.
+ * The player holds nobody to `min`, `max`, `step` and `maxLength`.
+ */
+export type ManifestScriptInput = {
+  description?: string;
+  /** Inputs of one group belong together */
+  group?: string;
+  id: string;
+  /** What to call it, or null to go by its ID */
+  name: string | null;
+  /** Only the script sets it: show what it is, and no control */
+  readonly?: boolean;
+} & (
+  | { max?: number; min?: number; step?: number; type: 'number'; unit?: string; value: number }
+  | { type: 'boolean'; value: boolean }
+  /** `#RRGGBBAA` */
+  | { type: 'color'; value: string }
+  /** `value` is that of one of the options */
+  | { options: Array<{ name: string | null; value: number }>; type: 'choice'; value: number }
+  | { maxLength?: number; type: 'text'; value: string }
+  | { type: 'trigger' }
+  | { type: 'numbers'; value: number[] }
+);
+
 /**
  * dotLottie manifest containing metadata about available animations, themes, and state machines.
  * Included in .lottie files to describe the contents and relationships between components.
@@ -269,6 +307,17 @@ export interface Manifest {
   }>;
   /** Tool or application that created this dotLottie file */
   generator?: string;
+  /** What starts once the file is loaded */
+  initial?: {
+    /** ID of the animation to load */
+    animation?: string;
+    /** ID of the script to start, over the animation or by itself */
+    script?: string;
+    /** ID of the state machine to start */
+    stateMachine?: string;
+  };
+  /** List of available scripts */
+  scripts?: Array<{ height?: number; id: string; inputs?: ManifestScriptInput[]; name?: string; width?: number }>;
   /** List of available state machines for interactive behavior */
   stateMachines?: Array<{ id: string }>;
   /** List of available themes that can modify animation appearance */

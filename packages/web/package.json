@@ -35,6 +35,7 @@
       "default": "./dist/webgpu/index.js"
     },
     "./dotlottie.worker.js": "./dist/dotlottie.worker.js",
+    "./dotlottie.script-threads.js": "./dist/dotlottie.script-threads.js",
     "./dotlottie-player.wasm": "./dist/dotlottie-player.wasm",
     "./dotlottie-player.simd.wasm": "./dist/dotlottie-player.simd.wasm",
     "./webgl/dotlottie-player.wasm": "./dist/webgl/dotlottie-player.wasm",

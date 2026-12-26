@@ -31,17 +31,19 @@ WASM_MAX_MEMORY ?= 2147483648
 WASM_MANIFEST := $(DOTLOTTIE_RS_CRATE)/Cargo.toml
 WASM_ARTIFACT := $(DOTLOTTIE_RS_CRATE)/target/$(WASM_TARGET)/release/dotlottie_rs.wasm
 WASM_LOCKFILE := $(DOTLOTTIE_RS_CRATE)/Cargo.lock
-WASM_RUSTFLAGS := -C target-feature=+bulk-memory
+# What panics say has the paths of the source in it: not with the name of who builds it.
+WASM_RUSTFLAGS := -C target-feature=+bulk-memory --remap-path-prefix=$(HOME)=home
 WASM_OPT_FLAGS := --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals
 
 # Release profile for the engine build. No strip: wasm-bindgen reads the
 # target_features section, and wasm-opt drops the names afterwards.
-WASM_CARGO_PROFILE ?= CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 CARGO_PROFILE_RELEASE_PANIC=abort
+WASM_CARGO_PROFILE ?= CARGO_PROFILE_RELEASE_OPT_LEVEL=3 CARGO_PROFILE_RELEASE_LTO=fat CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 CARGO_PROFILE_RELEASE_PANIC=abort
 
-WASM_FEATURES_COMMON ?= tvg,tvg-cpu,tvg-png,tvg-jpg,tvg-webp,tvg-ttf,tvg-otf,tvg-lottie-expressions,dotlottie,theming,state-machines,audio,audio-wav,audio-flac,audio-ogg,audio-m4a,wasm-bindgen-api
+WASM_FEATURES_COMMON ?= tvg,tvg-cpu,tvg-png,tvg-jpg,tvg-webp,tvg-ttf,tvg-otf,tvg-lottie-expressions,dotlottie,theming,state-machines,audio,audio-wav,audio-flac,audio-ogg,audio-m4a,script,wasm-bindgen-api
 WASM_FEATURES_SW     ?= $(WASM_FEATURES_COMMON)
 WASM_FEATURES_WEBGL  ?= $(WASM_FEATURES_COMMON),tvg-gl,webgl
-WASM_FEATURES_WEBGPU ?= $(WASM_FEATURES_COMMON),tvg-wg,webgpu
+# Only this one has shaders for scripts.
+WASM_FEATURES_WEBGPU ?= $(WASM_FEATURES_COMMON),webgpu,script-gpu
 
 # sed -i behaves differently on macOS (BSD) vs Linux (GNU)
 ifeq ($(shell uname),Darwin)
@@ -140,7 +142,7 @@ define wasm_build
 	cp $(3)/dotlottie_rs_bg.wasm.d.ts $(4)/dotlottie-player.wasm.d.ts
 endef
 
-# Software-renderer build — no graphics API required. Two modules come out of it:
+# Default build: draws on the CPU. Two modules come out of it:
 # dotlottie-player.wasm, and dotlottie-player.simd.wasm with ThorVG's SIMD kernels,
 # which the loader picks where the browser supports WASM SIMD. Only the .wasm of the
 # SIMD build is kept: it is loaded through the glue of the default build, and the cmp
@@ -155,6 +157,7 @@ wasm:
 	@cmp $(WASM_SIMD_STAGE)/dotlottie-player.js $(WEB_SRC_CORE)/dotlottie-player.js || \
 		{ printf "The SIMD build's JS glue differs from $(WEB_SRC_CORE)/dotlottie-player.js\n"; exit 1; }
 	cp $(WASM_SIMD_STAGE)/dotlottie-player.wasm $(WEB_SRC_CORE)/dotlottie-player.simd.wasm
+	cp $(DOTLOTTIE_RS_CRATE)/src/script/runtime/threads.js $(WEB_SRC_CORE)/dotlottie.script-threads.js
 	@printf "$(BOLD)$(GREEN)✓ Done$(RESET) → $(WEB_SRC_CORE)\n\n"
 
 # WebGL2 build
@@ -163,10 +166,10 @@ wasm-webgl:
 	$(call wasm_build,tvg-gl$(comma)webgl,,$(WASM_OUT_BASE)/wasm-webgl,$(WEB_SRC_WEBGL))
 	@printf "$(BOLD)$(GREEN)✓ Done$(RESET) → $(WEB_SRC_WEBGL)\n\n"
 
-# WebGPU build — requires web_sys_unstable_apis cfg for all Gpu* web-sys types
+# WebGPU build
 wasm-webgpu:
 	$(call print_build_info,WebGPU,$(WASM_FEATURES_WEBGPU),$(WEB_SRC_WEBGPU))
-	$(call wasm_build,tvg-wg$(comma)webgpu,--cfg=web_sys_unstable_apis,$(WASM_OUT_BASE)/wasm-webgpu,$(WEB_SRC_WEBGPU))
+	$(call wasm_build,webgpu$(comma)script-gpu,--cfg=web_sys_unstable_apis,$(WASM_OUT_BASE)/wasm-webgpu,$(WEB_SRC_WEBGPU))
 	@printf "$(BOLD)$(GREEN)✓ Done$(RESET) → $(WEB_SRC_WEBGPU)\n\n"
 
 # Build all three variants
