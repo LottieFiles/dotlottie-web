@@ -1,6 +1,6 @@
 {
   "name": "@lottiefiles/dotlottie-vue",
-  "version": "0.13.5",
+  "version": "0.14.0-next.0",
   "type": "module",
   "description": "Vue wrapper around the dotlottie-web library",
   "repository": {

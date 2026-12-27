@@ -1,6 +1,6 @@
 {
   "name": "@lottiefiles/dotlottie-svelte",
-  "version": "0.12.4",
+  "version": "0.13.0-next.0",
   "type": "module",
   "description": "Svelte component wrapper around the dotlottie-web library to render Lottie and dotLottie animations",
   "repository": {

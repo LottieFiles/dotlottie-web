@@ -1,0 +1,21 @@
+{
+  "mode": "pre",
+  "tag": "next",
+  "initialVersions": {
+    "viewer": "0.0.1",
+    "next-example": "0.0.0",
+    "react-example": "0.0.0",
+    "solid-example": "0.0.0",
+    "vue-example": "0.0.0",
+    "wc-example": "0.0.0",
+    "web-example": "0.0.0",
+    "web-node-example": "0.0.0",
+    "@lottiefiles/dotlottie-react": "0.22.5",
+    "@lottiefiles/dotlottie-solid": "0.8.5",
+    "@lottiefiles/dotlottie-svelte": "0.12.4",
+    "@lottiefiles/dotlottie-vue": "0.13.5",
+    "@lottiefiles/dotlottie-wc": "0.12.4",
+    "@lottiefiles/dotlottie-web": "0.85.0"
+  },
+  "changesets": ["web-scripts", "web-state-machine-override-state", "wrappers-scripts"]
+}

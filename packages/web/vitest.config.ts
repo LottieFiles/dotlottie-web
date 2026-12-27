@@ -18,7 +18,7 @@ export default defineConfig({
     exclude: ['tests/**/*.node.{test,spec}.ts'],
     browser: {
       enabled: true,
-      provider: playwright(),
+      provider: playwright({ launchOptions: { args: ['--disable-audio-output'] } }),
       instances: [{ browser: 'chromium' }],
       screenshotFailures: false,
     },

@@ -115,6 +115,7 @@ export interface Config {
    * Set to true for animations that should play immediately without user interaction.
    */
   autoplay?: boolean;
+  autoplayScripts?: boolean;
   /**
    * Background color as a CSS color string (e.g., '#FFFFFF' or 'transparent').
    * Applied to the canvas element or as a fill behind the animation.
@@ -125,6 +126,7 @@ export interface Config {
    * Can be HTMLCanvasElement, OffscreenCanvas, or custom RenderSurface with dimensions.
    */
   canvas?: HTMLCanvasElement | OffscreenCanvas | RenderSurface;
+  captureInput?: boolean;
   /**
    * Animation data to load directly.
    * Use this to load from a string, ArrayBuffer, or parsed JSON instead of fetching from src.
@@ -166,6 +168,7 @@ export interface Config {
    * Restricts playback to a specific portion of the animation instead of the full sequence.
    */
   segment?: [number, number];
+  scriptLimit?: number;
   /**
    * Playback speed multiplier.
    * 1 is normal speed, 2 is double speed, 0.5 is half speed.
@@ -248,6 +251,24 @@ export interface StateMachineConfig {
   };
 }
 
+export type ScriptInputValue = boolean | number | string | Float32Array;
+
+export type ManifestScriptInput = {
+  description?: string;
+  group?: string;
+  id: string;
+  name: string | null;
+  readonly?: boolean;
+} & (
+  | { max?: number; min?: number; step?: number; type: 'number'; unit?: string; value: number }
+  | { type: 'boolean'; value: boolean }
+  | { type: 'color'; value: string }
+  | { options: Array<{ name: string | null; value: number }>; type: 'choice'; value: number }
+  | { maxLength?: number; type: 'text'; value: string }
+  | { type: 'trigger' }
+  | { type: 'numbers'; value: number[] }
+);
+
 /**
  * dotLottie manifest containing metadata about available animations, themes, and state machines.
  * Included in .lottie files to describe the contents and relationships between components.
@@ -269,6 +290,12 @@ export interface Manifest {
   }>;
   /** Tool or application that created this dotLottie file */
   generator?: string;
+  initial?: {
+    animation?: string;
+    script?: string;
+    stateMachine?: string;
+  };
+  scripts?: Array<{ height?: number; id: string; inputs?: ManifestScriptInput[]; name?: string; width?: number }>;
   /** List of available state machines for interactive behavior */
   stateMachines?: Array<{ id: string }>;
   /** List of available themes that can modify animation appearance */

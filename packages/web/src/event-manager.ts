@@ -1,3 +1,5 @@
+import type { ScriptInputValue } from './types';
+
 /**
  * Represents the different types of events that can be dispatched.
  */
@@ -16,6 +18,8 @@ export type EventType =
   | 'unfreeze'
   | 'render'
   | 'ready'
+  | 'scriptError'
+  | 'scriptInputChange'
   | 'stateMachineStart'
   | 'stateMachineStop'
   | 'stateMachineTransition'
@@ -135,6 +139,25 @@ export interface ReadyEvent extends BaseEvent {
   type: 'ready';
 }
 
+export type ScriptErrorCode =
+  | 'InvalidScript'
+  | 'SimdUnsupported'
+  | 'ScriptNotFound'
+  | 'ScriptTimeout'
+  | 'InsufficientCondition';
+
+export interface ScriptErrorEvent extends BaseEvent {
+  code: ScriptErrorCode;
+  error: Error;
+  type: 'scriptError';
+}
+
+export interface ScriptInputChangeEvent extends BaseEvent {
+  id: string;
+  type: 'scriptInputChange';
+  value: ScriptInputValue;
+}
+
 export interface StateMachineStartEvent extends BaseEvent {
   type: 'stateMachineStart';
 }
@@ -218,6 +241,8 @@ export type Event =
   | UnfreezeEvent
   | RenderEvent
   | ReadyEvent
+  | ScriptErrorEvent
+  | ScriptInputChangeEvent
   | StateMachineStartEvent
   | StateMachineStopEvent
   | StateMachineTransitionEvent

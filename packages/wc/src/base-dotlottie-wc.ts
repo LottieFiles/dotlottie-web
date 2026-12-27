@@ -310,6 +310,20 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
   @property({ attribute: false })
   public assetResolver: Config['assetResolver'];
 
+  @property({
+    type: Boolean,
+    converter: {
+      fromAttribute: (value: string | null) => (value === null ? undefined : value !== 'false'),
+    },
+  })
+  public autoplayScripts: Config['autoplayScripts'];
+
+  @property({ type: Boolean })
+  public captureInput: Config['captureInput'];
+
+  @property({ type: Number })
+  public scriptLimit: Config['scriptLimit'];
+
   @state()
   public dotLottie: T | null = null;
 
@@ -330,6 +344,9 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
       loop: this._loop,
       loopCount: this._loopCount,
       autoplay: this._autoplay,
+      autoplayScripts: this.autoplayScripts,
+      captureInput: this.captureInput,
+      scriptLimit: this.scriptLimit,
       speed: this._speed,
       volume: this._volume,
       segment: this._segment,

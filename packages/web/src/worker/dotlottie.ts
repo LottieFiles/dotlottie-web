@@ -3,6 +3,9 @@ import type { EventListener, EventType, FrameEvent, StateMachineInternalMessage 
 import { EventManager } from '../event-manager';
 import { OffscreenObserver } from '../offscreen-observer';
 import { CanvasResizeObserver } from '../resize-observer';
+import { type ScriptAudioCall, ScriptAudioPlayer } from '../script-audio';
+import { listenForScriptDevice } from '../script-device';
+import { type ScriptInputCall, scriptColor } from '../script-inputs';
 import type {
   BezierPathSlotValue,
   ColorSlotValue,
@@ -14,6 +17,7 @@ import type {
   Mode,
   RenderConfig,
   ScalarSlotValue,
+  ScriptInputValue,
   SlotType,
   StateMachineConfig,
   TextSlotValue,
@@ -68,6 +72,7 @@ export interface DotLottieInstanceState {
   isPaused: boolean;
   isPlaying: boolean;
   isReady: boolean;
+  isScriptRunning: boolean;
   isStopped: boolean;
   layout: Layout | undefined;
   loop: boolean;
@@ -195,6 +200,7 @@ export class DotLottieWorker {
     layout: undefined,
     marker: '',
     isReady: false,
+    isScriptRunning: false,
     manifest: null,
   };
 
@@ -216,6 +222,18 @@ export class DotLottieWorker {
   private _boundOnPointerEnter: ((event: PointerEvent) => void) | null = null;
 
   private _boundOnPointerLeave: ((event: PointerEvent) => void) | null = null;
+
+  private _captureInput = false;
+
+  private _stopScriptDevice: (() => void) | null = null;
+
+  private _isScriptHalted = false;
+
+  private _earlyScriptInputs: ScriptInputCall[] | null = [];
+
+  private _opening: Promise<void> | null = null;
+
+  private _scriptAudio: ScriptAudioPlayer | null = null;
 
   private _pendingConfig: Config | null = null;
 
@@ -272,6 +290,26 @@ export class DotLottieWorker {
   private async _handleWorkerEvent(event: MessageEvent): Promise<void> {
     if (this._retired) return;
 
+    const audio = event.data as RpcResponse<'onScriptAudio'>;
+
+    if (audio.method === 'onScriptAudio') {
+      if (audio.result.instanceId === this._id) this._playScriptAudio(audio.result.call);
+
+      return;
+    }
+
+    const inputs = event.data as RpcResponse<'onScriptInputChanges'>;
+
+    if (inputs.method === 'onScriptInputChanges') {
+      if (inputs.result.instanceId === this._id) {
+        for (const change of inputs.result.changes) {
+          this._eventManager.dispatch({ type: 'scriptInputChange', ...change });
+        }
+      }
+
+      return;
+    }
+
     const rpcResponse: RpcResponse<
       | 'onComplete'
       | 'onLoad'
@@ -287,6 +325,7 @@ export class DotLottieWorker {
       | 'onRenderError'
       | 'onReady'
       | 'onLoop'
+      | 'onScriptError'
       | 'onStateMachineStart'
       | 'onStateMachineStop'
       | 'onStateMachineTransition'
@@ -304,6 +343,7 @@ export class DotLottieWorker {
 
     if (!rpcResponse.id) {
       if (rpcResponse.method === 'onLoad' && rpcResponse.result.instanceId === this._id) {
+        this._isScriptHalted = false;
         await this._updateDotLottieInstanceState();
         this._eventManager.dispatch(rpcResponse.result.event);
 
@@ -383,6 +423,11 @@ export class DotLottieWorker {
       }
 
       if (rpcResponse.method === 'onLoop' && rpcResponse.result.instanceId === this._id) {
+        await this._updateDotLottieInstanceState();
+        this._eventManager.dispatch(rpcResponse.result.event);
+      }
+
+      if (rpcResponse.method === 'onScriptError' && rpcResponse.result.instanceId === this._id) {
         await this._updateDotLottieInstanceState();
         this._eventManager.dispatch(rpcResponse.result.event);
       }
@@ -474,14 +519,18 @@ export class DotLottieWorker {
   }
 
   private async _createInstance(config: Config): Promise<void> {
-    if (!this._canvas) {
+    const canvas = this._canvas;
+
+    if (!canvas) {
       return;
     }
 
+    this._captureInput = config.captureInput ?? false;
+
     let offscreen: OffscreenCanvas;
 
-    if (isHTMLCanvas(this._canvas)) {
-      const entry = canvasRegistry.get(this._canvas);
+    if (isHTMLCanvas(canvas)) {
+      const entry = canvasRegistry.get(canvas);
 
       if (entry && entry.workerId === this._workerId) {
         await this._adopt(entry, config);
@@ -491,29 +540,32 @@ export class DotLottieWorker {
 
       // A registered canvas with a different workerId falls through: an OffscreenCanvas
       // cannot move between workers, so the transfer below throws as before.
-      offscreen = this._canvas.transferControlToOffscreen();
+      offscreen = canvas.transferControlToOffscreen();
 
-      canvasRegistry.set(this._canvas, {
+      canvasRegistry.set(canvas, {
         destroyTimer: null,
         facade: this,
         instanceId: this._id,
         workerId: this._workerId,
       });
     } else {
-      offscreen = this._canvas;
+      offscreen = canvas;
     }
 
-    const { instanceId } = await this._sendMessage(
-      'create',
-      {
-        instanceId: this._id,
-        config: {
-          ...toWorkerConfig(config),
-          canvas: offscreen as unknown as HTMLCanvasElement,
+    const { instanceId } = await this._open((scriptInputs) =>
+      this._post(
+        'create',
+        {
+          instanceId: this._id,
+          scriptInputs,
+          config: {
+            ...toWorkerConfig(config),
+            canvas: offscreen as unknown as HTMLCanvasElement,
+          },
+          ...getCanvasSize(canvas, config.renderConfig?.devicePixelRatio || getDefaultDPR()),
         },
-        ...getCanvasSize(this._canvas, config.renderConfig?.devicePixelRatio || getDefaultDPR()),
-      },
-      [offscreen],
+        [offscreen],
+      ),
     );
 
     if (instanceId !== this._id) {
@@ -551,7 +603,7 @@ export class DotLottieWorker {
 
     const { canvas: _adoptedCanvas, ...loadConfig } = toWorkerConfig(config);
 
-    await this._sendMessage('load', { config: loadConfig, instanceId: this._id });
+    await this._open((scriptInputs) => this._post('load', { config: loadConfig, instanceId: this._id, scriptInputs }));
     await this._updateDotLottieInstanceState();
   }
 
@@ -566,6 +618,8 @@ export class DotLottieWorker {
 
     this._created = false;
 
+    this._stopListeningForScript();
+    this._scriptAudio?.end();
     this._cleanupStateMachineListeners();
     this._eventManager.dispatch({ type: 'destroy' });
     this._eventManager.removeAllEventListeners();
@@ -586,6 +640,10 @@ export class DotLottieWorker {
 
   public get isPlaying(): boolean {
     return this._dotLottieInstanceState.isPlaying;
+  }
+
+  public get isScriptRunning(): boolean {
+    return this._dotLottieInstanceState.isScriptRunning;
   }
 
   public get isPaused(): boolean {
@@ -713,6 +771,7 @@ export class DotLottieWorker {
   public async play(): Promise<void> {
     if (!this._created) return;
 
+    this._isScriptHalted = false;
     await this._sendMessage('play', { instanceId: this._id });
     await this._updateDotLottieInstanceState();
 
@@ -892,6 +951,10 @@ export class DotLottieWorker {
       return;
     }
 
+    this._isScriptHalted = true;
+    this._stopListeningForScript();
+    this._captureInput = config.captureInput ?? false;
+
     await this._sendMessage('load', { config: toWorkerConfig(config), instanceId: this._id });
     await this._updateDotLottieInstanceState();
   }
@@ -994,6 +1057,89 @@ export class DotLottieWorker {
 
     await this._sendMessage('loadAnimation', { animationId, instanceId: this._id });
     await this._updateDotLottieInstanceState();
+  }
+
+  public async loadScript(scriptId: string): Promise<boolean> {
+    if (!this._created) return false;
+
+    this._isScriptHalted = false;
+
+    const started = await this._sendMessage('loadScript', { instanceId: this._id, scriptId });
+
+    await this._updateDotLottieInstanceState();
+
+    return started;
+  }
+
+  public async unloadScript(): Promise<void> {
+    if (!this._created) return;
+
+    await this._sendMessage('unloadScript', { instanceId: this._id });
+    await this._updateDotLottieInstanceState();
+  }
+
+  public async setScriptNumber(id: string, value: number): Promise<boolean> {
+    return this._setScriptInput(['number', id, value]);
+  }
+
+  public async setScriptBoolean(id: string, value: boolean): Promise<boolean> {
+    return this._setScriptInput(['boolean', id, value]);
+  }
+
+  public async setScriptColor(id: string, value: number | string): Promise<boolean> {
+    return this._setScriptInput(['color', id, scriptColor(value)]);
+  }
+
+  public async setScriptChoice(id: string, value: number): Promise<boolean> {
+    return this._setScriptInput(['choice', id, value]);
+  }
+
+  public async setScriptText(id: string, value: string): Promise<boolean> {
+    return this._setScriptInput(['text', id, value]);
+  }
+
+  public async setScriptNumbers(id: string, value: ArrayLike<number>): Promise<boolean> {
+    return this._setScriptInput(['numbers', id, Float32Array.from(value)]);
+  }
+
+  public async fireScriptTrigger(id: string): Promise<boolean> {
+    return this._setScriptInput(['trigger', id]);
+  }
+
+  public async scriptInput(id: string): Promise<ScriptInputValue | undefined> {
+    if (!this._created) return undefined;
+
+    return this._sendMessage('scriptInput', { id, instanceId: this._id });
+  }
+
+  private async _setScriptInput(input: ScriptInputCall): Promise<boolean> {
+    if (this._retired) return false;
+    if (!this._earlyScriptInputs) return this._sendMessage('setScriptInput', { input, instanceId: this._id });
+
+    this._earlyScriptInputs.push(input);
+
+    return true;
+  }
+
+  private async _open<T>(send: (scriptInputs: ScriptInputCall[]) => Promise<T>): Promise<T> {
+    let opened = (): void => {};
+
+    this._opening = new Promise((resolve) => {
+      opened = resolve;
+    });
+
+    await Promise.resolve();
+
+    const scriptInputs = this._earlyScriptInputs ?? [];
+
+    this._earlyScriptInputs = null;
+
+    try {
+      return send(scriptInputs);
+    } finally {
+      this._opening = null;
+      opened();
+    }
   }
 
   public async setLayout(layout: Layout): Promise<void> {
@@ -1121,6 +1267,34 @@ export class DotLottieWorker {
     const result = await this._sendMessage('getDotLottieInstanceState', { instanceId: this._id });
 
     this._dotLottieInstanceState = result.state;
+    this._updateScriptDevice();
+  }
+
+  private _updateScriptDevice(): void {
+    if (!this._created || !this.isScriptRunning || this._isScriptHalted) {
+      this._stopListeningForScript();
+    } else if (IS_BROWSER && isHTMLCanvas(this._canvas)) {
+      this._stopScriptDevice ??= listenForScriptDevice(this._canvas, this._captureInput, (events) => {
+        this._sendMessage('addScriptDeviceEvents', { events, instanceId: this._id }).catch(() => {});
+      });
+    }
+  }
+
+  private _playScriptAudio([name, ...args]: ScriptAudioCall): void {
+    if (typeof AudioContext === 'undefined') return;
+
+    this._scriptAudio ??= new ScriptAudioPlayer();
+
+    const call = this._scriptAudio[name] as (...given: typeof args) => boolean | undefined;
+
+    if (call.apply(this._scriptAudio, args)) {
+      this._sendMessage('repeatScriptAudio', { instanceId: this._id }).catch(() => {});
+    }
+  }
+
+  private _stopListeningForScript(): void {
+    this._stopScriptDevice?.();
+    this._stopScriptDevice = null;
   }
 
   public markers(): Marker[] {
@@ -1169,6 +1343,16 @@ export class DotLottieWorker {
   }
 
   private async _sendMessage<T extends keyof MethodParamsMap>(
+    method: T,
+    params: MethodParamsMap[T],
+    transfer?: Transferable[],
+  ): Promise<MethodResultMap[T]> {
+    if (this._opening) await this._opening;
+
+    return this._post(method, params, transfer);
+  }
+
+  private async _post<T extends keyof MethodParamsMap>(
     method: T,
     params: MethodParamsMap[T],
     transfer?: Transferable[],
@@ -1472,10 +1656,10 @@ export class DotLottieWorker {
 
   /**
    * @experimental
-   * Override the current state of the state machine
+   * @deprecated The engine no longer supports this. It does nothing and returns false.
    * @param state - The state to override to
    * @param immediate - Whether to immediately transition to the state
-   * @returns true if the state override was successful
+   * @returns Promise of false
    */
   public async stateMachineOverrideState(state: string, immediate: boolean = false): Promise<boolean> {
     if (!this._created) return false;

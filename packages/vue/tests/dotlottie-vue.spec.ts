@@ -9,6 +9,8 @@ import { DotLottieVue } from '../src';
 const lottieSrc = new URL('../../../fixtures/test.json', import.meta.url).href;
 // eslint-disable-next-line node/no-unsupported-features/node-builtins
 const dotLottieSrc = new URL('../../../fixtures/test.lottie', import.meta.url).href;
+// eslint-disable-next-line node/no-unsupported-features/node-builtins
+const scriptSrc = new URL('../../web/tests/fixtures/scripts/over.lottie', import.meta.url).href;
 
 const themeData = JSON.stringify({ rules: [{ id: 'c0', type: 'Color', value: [1, 0, 1] }] });
 
@@ -339,5 +341,32 @@ describe('DotLottieVue removed playback props', () => {
     expect(player.mode).toBe('forward');
     expect(player.volume).toBe(1);
     expect(setLoopCount).toHaveBeenLastCalledWith(0);
+  });
+});
+
+describe('DotLottieVue scripts', () => {
+  test.each([undefined, false])('starts a script unless autoplayScripts is false: %s', async (autoplayScripts) => {
+    const { instance } = mount({
+      src: scriptSrc,
+      captureInput: true,
+      ...(autoplayScripts === undefined ? {} : { autoplayScripts }),
+    });
+
+    await vi.waitFor(() => expect(instance().isLoaded).toBe(true));
+
+    const player = instance();
+    const canvas = player.canvas as HTMLCanvasElement;
+
+    for (const reload of [false, true]) {
+      if (reload) {
+        const onLoad = vi.fn();
+
+        player.addEventListener('load', onLoad);
+        player.load({ src: scriptSrc, captureInput: true, autoplayScripts });
+        await vi.waitFor(() => expect(onLoad).toHaveBeenCalled());
+      }
+      expect(player.isScriptRunning).toBe(autoplayScripts ?? true);
+      expect(canvas.style.touchAction).toBe(autoplayScripts === false ? '' : 'none');
+    }
   });
 });

@@ -11,3 +11,5 @@ export const PACKAGE_NAME = __PACKAGE_NAME__;
 export const DEFAULT_DPR_FACTOR = 0.75;
 
 export const BYTES_PER_PIXEL = 4;
+
+export const DEFAULT_SCRIPT_LIMIT = 2 ** 28;

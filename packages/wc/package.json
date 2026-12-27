@@ -1,6 +1,6 @@
 {
   "name": "@lottiefiles/dotlottie-wc",
-  "version": "0.12.4",
+  "version": "0.13.0-next.0",
   "type": "module",
   "description": "Web component wrapper around the dotlottie-web library",
   "repository": {

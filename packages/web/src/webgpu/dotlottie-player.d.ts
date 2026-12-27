@@ -1,6 +1,24 @@
 /* tslint:disable */
 /* eslint-disable */
 
+export interface ScriptAudio {
+  addFile(sound: number, data: Uint8Array): void;
+  addSamples(sound: number, samples: Float32Array, rate: number, stereo: boolean): void;
+  remove(sound: number): void;
+  play(records: Uint32Array): boolean;
+  setVolume(volume: number): void;
+  end(): void;
+}
+
+export type ScriptErrorCode =
+  | 'InvalidScript'
+  | 'SimdUnsupported'
+  | 'ScriptNotFound'
+  | 'ScriptTimeout'
+  | 'InsufficientCondition';
+
+export type ScriptInput = number | boolean | string | Float32Array;
+
 export class DotLottiePlayerWasm {
   free(): void;
   [Symbol.dispose](): void;
@@ -14,6 +32,7 @@ export class DotLottiePlayerWasm {
    */
   audio_volume(): number;
   autoplay(): boolean;
+  autoplay_scripts(): boolean;
   background_a(): number;
   background_b(): number;
   background_g(): number;
@@ -30,6 +49,7 @@ export class DotLottiePlayerWasm {
   current_marker(): string | undefined;
   duration(): number;
   emit_on_loop(): void;
+  fire_script_trigger(id: string): boolean;
   /**
    * Get all slot IDs as a JS array.
    */
@@ -56,6 +76,7 @@ export class DotLottiePlayerWasm {
   get_transform(): Float32Array;
   height(): number;
   is_complete(): boolean;
+  is_script_running(): boolean;
   layout_align_x(): number;
   layout_align_y(): number;
   layout_fit(): string;
@@ -78,6 +99,8 @@ export class DotLottiePlayerWasm {
    */
   load_dotlottie_data(data: Uint8Array | number[]): boolean;
   load_font(name: string, data: Uint8Array | number[]): boolean;
+  load_script_data(data: Uint8Array | number[], width: number, height: number): void;
+  load_script(id: string): void;
   loop_animation(): boolean;
   loop_count(): number;
   /**
@@ -102,6 +125,8 @@ export class DotLottiePlayerWasm {
    * payload fields (`frameNo`, `loopCount`).
    */
   poll_event(): any;
+  poll_script_input(): { id: string; value: ScriptInput } | null;
+  poll_script_log(): string | undefined;
   /**
    * Render the current frame without advancing time.
    */
@@ -116,6 +141,23 @@ export class DotLottiePlayerWasm {
    */
   reset_slots(): boolean;
   reset_theme(): boolean;
+  script_device_event(
+    kind: number,
+    modifiers: number,
+    pointer: number,
+    code: number,
+    x: number,
+    y: number,
+    dx: number,
+    dy: number,
+    pressure: number,
+    age: number,
+  ): boolean;
+  script_error_code(): ScriptErrorCode | undefined;
+  script_error(): string | undefined;
+  script_input(id: string): ScriptInput | undefined;
+  script_input_index(id: string): number | undefined;
+  script_limit(): number;
   segment_end(): number;
   segment_start(): number;
   /**
@@ -130,6 +172,7 @@ export class DotLottiePlayerWasm {
    */
   set_audio_volume(volume: number): void;
   set_autoplay(v: boolean): void;
+  set_autoplay_scripts(v: boolean): void;
   /**
    * Set background colour. Pass `(0, 0, 0, 0)` to clear.
    */
@@ -162,13 +205,23 @@ export class DotLottiePlayerWasm {
    * `"fit-height"`, `"none"`.  `align_x` / `align_y` are in [0, 1].
    */
   set_layout(fit: string, align_x: number, align_y: number): boolean;
-  set_loop(v: boolean): void;
   set_loop_count(n: number): void;
+  set_loop(v: boolean): void;
   set_marker(name: string): void;
   set_mode(mode: Mode): void;
   set_position_slot(id: string, x: number, y: number): boolean;
   set_quality(quality: number): boolean;
   set_scalar_slot(id: string, value: number): boolean;
+  set_script_audio(audio?: ScriptAudio | null): void;
+  set_script_boolean(id: string, value: boolean): boolean;
+  set_script_choice(id: string, value: number): boolean;
+  set_script_color(id: string, value: number): boolean;
+  set_script_limit(units: number): void;
+  set_script_number_at(index: number, value: number): boolean;
+  set_script_number(id: string, value: number): boolean;
+  set_script_numbers(id: string, value: Float32Array | number[]): boolean;
+  set_script_seed(seed: number): void;
+  set_script_text(id: string, value: string): boolean;
   set_segment(start: number, end: number): boolean;
   /**
    * Set a single slot by ID from a JSON value string.
@@ -180,8 +233,8 @@ export class DotLottiePlayerWasm {
   set_slots_str(json: string): boolean;
   set_speed(speed: number): void;
   set_text_slot(id: string, text: string): boolean;
-  set_theme(id: string): boolean;
   set_theme_data(data: string): boolean;
+  set_theme(id: string): boolean;
   set_transform(data: Float32Array | number[]): boolean;
   set_use_frame_interpolation(v: boolean): void;
   set_vector_slot(id: string, x: number, y: number): boolean;
@@ -217,10 +270,6 @@ export class DotLottiePlayerWasm {
   sm_get_inputs(): any;
   sm_get_numeric_input(key: string): number | undefined;
   sm_get_string_input(key: string): string | undefined;
-  /**
-   * Override the current state.
-   */
-  sm_override_current_state(state: string, immediate: boolean): boolean;
   /**
    * Poll the next state machine event.  Returns `null` if the queue is empty,
    * otherwise a JS object with a `type` field and optional payload.
@@ -288,6 +337,7 @@ export class DotLottiePlayerWasm {
   tick(dt: number): boolean;
   total_frames(): number;
   static unload_font(name: string): boolean;
+  unload_script(): void;
   use_frame_interpolation(): boolean;
   width(): number;
 }
@@ -326,7 +376,6 @@ export interface InitOutput {
   readonly _ZNSt3__25mutex4lockEv: (a: number) => void;
   readonly _ZNSt3__25mutexD1Ev: (a: number) => number;
   readonly _ZdaPvm: (a: number, b: number) => void;
-  readonly free: (a: number) => void;
   readonly __assert_fail: (a: number, b: number, c: number, d: number) => void;
   readonly __cxa_atexit: (a: number, b: number, c: number) => number;
   readonly __cxa_pure_virtual: () => void;
@@ -339,10 +388,12 @@ export interface InitOutput {
   readonly atanh: (a: number) => number;
   readonly atanhf: (a: number) => number;
   readonly bsearch: (a: number, b: number, c: number, d: number, e: number) => number;
+  readonly dotlottie_script_flush: () => number;
   readonly dotlottieplayerwasm_animation_id: (a: number) => [number, number];
   readonly dotlottieplayerwasm_animation_size: (a: number) => any;
   readonly dotlottieplayerwasm_audio_volume: (a: number) => number;
   readonly dotlottieplayerwasm_autoplay: (a: number) => number;
+  readonly dotlottieplayerwasm_autoplay_scripts: (a: number) => number;
   readonly dotlottieplayerwasm_background_a: (a: number) => number;
   readonly dotlottieplayerwasm_background_b: (a: number) => number;
   readonly dotlottieplayerwasm_background_g: (a: number) => number;
@@ -356,6 +407,7 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_current_marker: (a: number) => [number, number];
   readonly dotlottieplayerwasm_duration: (a: number) => number;
   readonly dotlottieplayerwasm_emit_on_loop: (a: number) => void;
+  readonly dotlottieplayerwasm_fire_script_trigger: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_get_slot_ids: (a: number) => any;
   readonly dotlottieplayerwasm_get_slot_str: (a: number, b: number, c: number) => [number, number];
   readonly dotlottieplayerwasm_get_slot_type: (a: number, b: number, c: number) => [number, number];
@@ -364,6 +416,7 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_get_transform: (a: number) => any;
   readonly dotlottieplayerwasm_height: (a: number) => number;
   readonly dotlottieplayerwasm_is_complete: (a: number) => number;
+  readonly dotlottieplayerwasm_is_script_running: (a: number) => number;
   readonly dotlottieplayerwasm_layout_align_x: (a: number) => number;
   readonly dotlottieplayerwasm_layout_align_y: (a: number) => number;
   readonly dotlottieplayerwasm_layout_fit: (a: number) => [number, number];
@@ -371,6 +424,14 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_load_animation_from_id: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_load_dotlottie_data: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_load_font: (a: number, b: number, c: number, d: number, e: number) => number;
+  readonly dotlottieplayerwasm_load_script: (a: number, b: number, c: number) => [number, number];
+  readonly dotlottieplayerwasm_load_script_data: (
+    a: number,
+    b: number,
+    c: number,
+    d: number,
+    e: number,
+  ) => [number, number];
   readonly dotlottieplayerwasm_loop_animation: (a: number) => number;
   readonly dotlottieplayerwasm_loop_count: (a: number) => number;
   readonly dotlottieplayerwasm_manifest_string: (a: number) => [number, number];
@@ -381,16 +442,37 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_pause: (a: number) => number;
   readonly dotlottieplayerwasm_play: (a: number) => number;
   readonly dotlottieplayerwasm_poll_event: (a: number) => any;
+  readonly dotlottieplayerwasm_poll_script_input: (a: number) => any;
+  readonly dotlottieplayerwasm_poll_script_log: (a: number) => [number, number];
   readonly dotlottieplayerwasm_render: (a: number) => number;
   readonly dotlottieplayerwasm_reset_current_loop_count: (a: number) => void;
   readonly dotlottieplayerwasm_reset_slot: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_reset_slots: (a: number) => number;
   readonly dotlottieplayerwasm_reset_theme: (a: number) => number;
+  readonly dotlottieplayerwasm_script_device_event: (
+    a: number,
+    b: number,
+    c: number,
+    d: number,
+    e: number,
+    f: number,
+    g: number,
+    h: number,
+    i: number,
+    j: number,
+    k: number,
+  ) => number;
+  readonly dotlottieplayerwasm_script_error: (a: number) => [number, number];
+  readonly dotlottieplayerwasm_script_error_code: (a: number) => [number, number];
+  readonly dotlottieplayerwasm_script_input: (a: number, b: number, c: number) => any;
+  readonly dotlottieplayerwasm_script_input_index: (a: number, b: number, c: number) => number;
+  readonly dotlottieplayerwasm_script_limit: (a: number) => number;
   readonly dotlottieplayerwasm_segment_end: (a: number) => number;
   readonly dotlottieplayerwasm_segment_start: (a: number) => number;
   readonly dotlottieplayerwasm_set_asset_resolver: (a: number, b: number) => void;
   readonly dotlottieplayerwasm_set_audio_volume: (a: number, b: number) => void;
   readonly dotlottieplayerwasm_set_autoplay: (a: number, b: number) => void;
+  readonly dotlottieplayerwasm_set_autoplay_scripts: (a: number, b: number) => void;
   readonly dotlottieplayerwasm_set_background: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly dotlottieplayerwasm_set_bezier_path_slot: (
     a: number,
@@ -422,6 +504,16 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_set_position_slot: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly dotlottieplayerwasm_set_quality: (a: number, b: number) => number;
   readonly dotlottieplayerwasm_set_scalar_slot: (a: number, b: number, c: number, d: number) => number;
+  readonly dotlottieplayerwasm_set_script_audio: (a: number, b: number) => void;
+  readonly dotlottieplayerwasm_set_script_boolean: (a: number, b: number, c: number, d: number) => number;
+  readonly dotlottieplayerwasm_set_script_choice: (a: number, b: number, c: number, d: number) => number;
+  readonly dotlottieplayerwasm_set_script_color: (a: number, b: number, c: number, d: number) => number;
+  readonly dotlottieplayerwasm_set_script_limit: (a: number, b: number) => void;
+  readonly dotlottieplayerwasm_set_script_number: (a: number, b: number, c: number, d: number) => number;
+  readonly dotlottieplayerwasm_set_script_number_at: (a: number, b: number, c: number) => number;
+  readonly dotlottieplayerwasm_set_script_numbers: (a: number, b: number, c: number, d: number, e: number) => number;
+  readonly dotlottieplayerwasm_set_script_seed: (a: number, b: number) => void;
+  readonly dotlottieplayerwasm_set_script_text: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly dotlottieplayerwasm_set_segment: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_set_slot_str: (a: number, b: number, c: number, d: number, e: number) => number;
   readonly dotlottieplayerwasm_set_slots_str: (a: number, b: number, c: number) => number;
@@ -443,7 +535,6 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_sm_get_inputs: (a: number) => any;
   readonly dotlottieplayerwasm_sm_get_numeric_input: (a: number, b: number, c: number) => number;
   readonly dotlottieplayerwasm_sm_get_string_input: (a: number, b: number, c: number) => [number, number];
-  readonly dotlottieplayerwasm_sm_override_current_state: (a: number, b: number, c: number, d: number) => number;
   readonly dotlottieplayerwasm_sm_poll_event: (a: number) => any;
   readonly dotlottieplayerwasm_sm_poll_internal_event: (a: number) => any;
   readonly dotlottieplayerwasm_sm_post_click: (a: number, b: number, c: number) => void;
@@ -472,6 +563,7 @@ export interface InitOutput {
   readonly dotlottieplayerwasm_tick: (a: number, b: number) => number;
   readonly dotlottieplayerwasm_total_frames: (a: number) => number;
   readonly dotlottieplayerwasm_unload_font: (a: number, b: number) => number;
+  readonly dotlottieplayerwasm_unload_script: (a: number) => void;
   readonly dotlottieplayerwasm_use_frame_interpolation: (a: number) => number;
   readonly dotlottieplayerwasm_width: (a: number) => number;
   readonly longjmp: (a: number, b: number) => void;
@@ -528,6 +620,7 @@ export interface InitOutput {
   readonly wgpuTextureGetWidth: (a: number) => number;
   readonly atoi: (a: number) => number;
   readonly calloc: (a: number, b: number) => number;
+  readonly free: (a: number) => void;
   readonly isdigit: (a: number) => number;
   readonly isspace: (a: number) => number;
   readonly malloc: (a: number) => number;
@@ -543,10 +636,8 @@ export interface InitOutput {
   readonly strtol: (a: number, b: number, c: number) => number;
   readonly strtoul: (a: number, b: number, c: number) => number;
   readonly tinyrlibc_itoa: (a: bigint, b: number, c: number, d: number) => number;
-  readonly tinyrlibc_utoa: (a: bigint, b: number, c: number, d: number) => number;
   readonly tinyrlibc_rand_r: (a: number) => number;
-  readonly _ZNSt3__25mutex6unlockEv: (a: number) => void;
-  readonly _ZdlPvm: (a: number, b: number) => void;
+  readonly tinyrlibc_utoa: (a: bigint, b: number, c: number, d: number) => number;
   readonly wgpuBindGroupRelease: (a: number) => void;
   readonly wgpuBufferRelease: (a: number) => void;
   readonly wgpuCommandBufferRelease: (a: number) => void;
@@ -561,6 +652,8 @@ export interface InitOutput {
   readonly wgpuShaderModuleRelease: (a: number) => void;
   readonly wgpuTextureRelease: (a: number) => void;
   readonly wgpuTextureViewRelease: (a: number) => void;
+  readonly _ZdlPvm: (a: number, b: number) => void;
+  readonly _ZNSt3__25mutex6unlockEv: (a: number) => void;
   readonly __cxa_thread_atexit: (a: number, b: number, c: number) => number;
   readonly __wbindgen_malloc_command_export: (a: number, b: number) => number;
   readonly __wbindgen_realloc_command_export: (a: number, b: number, c: number, d: number) => number;
@@ -568,6 +661,7 @@ export interface InitOutput {
   readonly __wbindgen_exn_store_command_export: (a: number) => void;
   readonly __externref_table_alloc_command_export: () => number;
   readonly __wbindgen_externrefs: WebAssembly.Table;
+  readonly __externref_table_dealloc_command_export: (a: number) => void;
   readonly __externref_drop_slice_command_export: (a: number, b: number) => void;
   readonly __wbindgen_start: () => void;
 }

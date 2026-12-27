@@ -1,5 +1,15 @@
 # @lottiefiles/dotlottie-solid
 
+## 0.9.0-next.0
+### Minor Changes
+
+- Add `autoplayScripts` and `captureInput`, for dotLottie files that hold scripts.
+
+### Patch Changes
+
+- Updated dependencies
+  - @lottiefiles/dotlottie-web@0.86.0-next.0
+
 ## 0.8.5
 ### Patch Changes
 
