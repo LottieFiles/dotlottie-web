@@ -7,6 +7,7 @@
 
 *.wasm binary
 *.gif binary
+*.jpg binary
 *.lottie binary
 *.mp4 binary
 *.ttf binary
