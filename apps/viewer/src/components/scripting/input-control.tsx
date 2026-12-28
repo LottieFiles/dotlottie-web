@@ -3,7 +3,7 @@ import { type JSX, useState } from 'react';
 
 const box = 'w-full px-3 py-2 text-sm text-white rounded-lg bg-white/10 outline-none focus:ring-2 focus:ring-[#00deb5]';
 
-export const colorText = (value: ScriptInputValue): string =>
+const colorText = (value: ScriptInputValue): string =>
   typeof value === 'number' ? `#${(value >>> 0).toString(16).padStart(8, '0').toUpperCase()}` : String(value);
 
 const numbersText = (value: ScriptInputValue): string => Array.from(value as Float32Array).join(', ');

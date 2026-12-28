@@ -1,7 +1,7 @@
 import type { ManifestScriptInput, ScriptInputValue } from '@lottiefiles/dotlottie-web/webgpu';
 import { type JSX, useCallback, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { colorText, InputControl } from '../components/scripting/input-control';
+import { InputControl } from '../components/scripting/input-control';
 import { type Player, Stage } from '../components/scripting/stage';
 import { examplePoster, exampleUrl, scriptingExamples } from '../data/scripting-examples';
 
@@ -12,22 +12,6 @@ const keptLevel = (): number => {
   const kept = Number.parseInt(window.localStorage.getItem(LEVEL_KEY) ?? '', 10);
 
   return kept >= 0 && kept <= 100 ? kept : FIRST_LEVEL;
-};
-
-const setters = {
-  boolean: 'setScriptBoolean',
-  choice: 'setScriptChoice',
-  color: 'setScriptColor',
-  number: 'setScriptNumber',
-  numbers: 'setScriptNumbers',
-  text: 'setScriptText',
-} as const;
-
-const shown = (value: ScriptInputValue): string => {
-  if (typeof value === 'string') return `'${value}'`;
-  if (typeof value === 'object') return `[${Array.from(value).join(', ')}]`;
-
-  return String(value);
 };
 
 const send = (player: Player, { id, type }: ManifestScriptInput, value: ScriptInputValue): void => {
@@ -77,14 +61,12 @@ export const Scripting = (): JSX.Element => {
   const [bytes, setBytes] = useState(0);
   const [inputs, setInputs] = useState<ManifestScriptInput[]>([]);
   const [values, setValues] = useState<Record<string, ScriptInputValue>>({});
-  const [last, setLast] = useState('');
   const player = useRef<Player | null>(null);
   const example = scriptingExamples.find(({ id }) => id === params.get('example')) ?? scriptingExamples[0]!;
 
   const clear = (): void => {
     player.current = null;
     setInputs([]);
-    setLast('');
     setRun((count) => count + 1);
   };
 
@@ -103,16 +85,12 @@ export const Scripting = (): JSX.Element => {
 
   const onChange = useCallback((id: string, value: ScriptInputValue) => {
     setValues((all) => ({ ...all, [id]: value }));
-    setLast(`scriptInputChange → { id: '${id}', value: ${shown(value)} }`);
   }, []);
 
   const onSet = (input: ManifestScriptInput, value: ScriptInputValue): void => {
     if (!player.current || input.type === 'trigger') return;
     send(player.current, input, value);
     setValues((all) => ({ ...all, [input.id]: value }));
-    setLast(
-      `dotLottie.${setters[input.type]}('${input.id}', ${shown(input.type === 'color' ? colorText(value) : value)})`,
-    );
   };
 
   const turn = (to: number): void => {
@@ -126,11 +104,7 @@ export const Scripting = (): JSX.Element => {
         <Link to="/" className="text-sm text-[#00deb5] hover:underline">
           &larr; Back to Viewer
         </Link>
-        <h1 className="mt-4 text-3xl text-white sm:text-4xl">dotLottie scripting</h1>
-        <p className="max-w-2xl mt-2 mb-6">
-          Each example is one small .lottie file with a script and its shaders inside. Scripting is experimental and
-          runs in the WebGPU player.
-        </p>
+        <h1 className="mt-4 mb-6 text-3xl text-white sm:text-4xl">dotLottie scripting</h1>
 
         <div className="grid items-start gap-6 lg:grid-cols-[1fr_17rem]">
           <div className="min-w-0">
@@ -159,15 +133,11 @@ export const Scripting = (): JSX.Element => {
               >
                 Restart
               </button>
-              {last && <code className="flex-1 min-w-0 text-xs text-gray-400 truncate">{last}</code>}
             </div>
           </div>
 
           <section aria-label={example.name} className="flex flex-col gap-5">
-            <div>
-              <h2 className="text-xl text-white">{example.name}</h2>
-              <p className="mt-1 text-sm">{example.about}</p>
-            </div>
+            <h2 className="text-xl text-white">{example.name}</h2>
             <dl className="grid text-sm grid-cols-[auto_1fr] gap-x-4 gap-y-1">
               {example.controls.map(([what, does]) => (
                 <div key={what} className="contents">
@@ -214,10 +184,7 @@ export const Scripting = (): JSX.Element => {
               onClick={() => show(one.id)}
             >
               <img src={examplePoster(one.id)} alt="" className="object-cover w-full aspect-video" />
-              <span className="block p-3">
-                <span className="block font-bold text-white">{one.name}</span>
-                <span className="block mt-1 text-xs">{one.tagline}</span>
-              </span>
+              <span className="block p-3 font-bold text-white">{one.name}</span>
             </button>
           ))}
         </nav>
