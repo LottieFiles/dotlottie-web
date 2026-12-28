@@ -83,6 +83,9 @@ export const Home = (): JSX.Element => {
                 <Link to="/perf-test" className="p-2 font-bold rounded-lg bg-subtle hover:bg-hover whitespace-nowrap">
                   Performance
                 </Link>
+                <Link to="/scripting" className="p-2 font-bold rounded-lg bg-subtle hover:bg-hover whitespace-nowrap">
+                  Scripting
+                </Link>
                 <a
                   href="https://developers.lottiefiles.com/docs/dotlottie-player/dotlottie-web/"
                   target="_blank"

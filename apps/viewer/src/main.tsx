@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { lazy, Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import './index.css';
 import { Provider } from 'react-redux';
@@ -10,6 +10,8 @@ import { Perf } from './pages/perf';
 import { Playground } from './pages/playground';
 import store from './store';
 
+const Scripting = lazy(() => import('./pages/scripting').then((page) => ({ default: page.Scripting })));
+
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <Provider store={store}>
@@ -20,6 +22,14 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
           <Route path="/perf-test" element={<Perf />} />
           <Route path="/playground" element={<Playground />} />
           <Route path="/embed" element={<Embed />} />
+          <Route
+            path="/scripting"
+            element={
+              <Suspense fallback={<div className="min-h-screen bg-gray-950" />}>
+                <Scripting />
+              </Suspense>
+            }
+          />
         </Routes>
       </BrowserRouter>
     </Provider>
