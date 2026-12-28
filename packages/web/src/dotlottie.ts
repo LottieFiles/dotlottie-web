@@ -144,7 +144,7 @@ export class DotLottie {
 
   protected _context: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null = null;
 
-  private readonly _eventManager: EventManager;
+  protected readonly _eventManager: EventManager;
 
   private _animationFrameId: number | null = null;
 
@@ -162,11 +162,11 @@ export class DotLottie {
 
   private _stateMachineConfig: StateMachineConfig | null = null;
 
-  private _isStateMachineRunning: boolean = false;
+  protected _isStateMachineRunning: boolean = false;
 
   protected _renderConfig: RenderConfig = {};
 
-  private _isFrozen: boolean = false;
+  protected _isFrozen: boolean = false;
 
   private _backgroundColor: string | null = null;
 
@@ -347,6 +347,16 @@ export class DotLottie {
     // No-op for software renderer. GPU renderers override to set GL/GPU context.
   }
 
+  protected _onAnimationLoaded(): void {}
+
+  protected _needsFrames(): boolean {
+    return this._dotLottieCore?.status() === CoreStatus.Playing || this._isStateMachineRunning;
+  }
+
+  protected _advance(core: DotLottiePlayerWasm, dt: number): boolean {
+    return this._isStateMachineRunning ? core.sm_tick(dt) : core.tick(dt);
+  }
+
   protected _setupTarget(width: number, height: number): boolean {
     if (!this._dotLottieCore) return false;
 
@@ -355,7 +365,7 @@ export class DotLottie {
 
   // ── Event draining ─────────────────────────────────────────────────────
 
-  private _drainPlayerEvents({ skipFrame = false }: { skipFrame?: boolean } = {}): void {
+  protected _drainPlayerEvents({ skipFrame = false }: { skipFrame?: boolean } = {}): void {
     if (!this._dotLottieCore) return;
 
     // Deferred callbacks must not read `event`: SWC <= 1.3.25 (Next.js 13.0.x) inlined the old
@@ -460,7 +470,7 @@ export class DotLottie {
           queueMicrotask(() => {
             this._isStateMachineRunning = false;
             this._eventManager.dispatch({ type: 'stateMachineStop' });
-            if (this._dotLottieCore?.status() !== CoreStatus.Playing) {
+            if (!this._needsFrames()) {
               this._stopAnimationLoop();
             }
           });
@@ -689,6 +699,8 @@ export class DotLottie {
       } else if (this._dotLottieCore.status() === CoreStatus.Playing) {
         this._startAnimationLoop();
       }
+
+      this._onAnimationLoaded();
 
       if (IS_BROWSER && this._canvas instanceof HTMLCanvasElement) {
         if (this._renderConfig.freezeOnOffscreen) {
@@ -1157,7 +1169,7 @@ export class DotLottie {
     this._context.putImageData(this._cachedImageData as ImageData, 0, 0);
   }
 
-  private _cleanupCanvas(): void {
+  protected _cleanupCanvas(): void {
     if (this._canvas && IS_BROWSER && this._canvas instanceof HTMLCanvasElement) {
       OffscreenObserver.unobserve(this._canvas);
       CanvasResizeObserver.unobserve(this._canvas);
@@ -1200,7 +1212,7 @@ export class DotLottie {
     this._context = null;
   }
 
-  private _stopAnimationLoop(): void {
+  protected _stopAnimationLoop(): void {
     if (this._animationFrameId !== null) {
       this._frameManager.cancelAnimationFrame(this._animationFrameId);
       this._animationFrameId = null;
@@ -1208,16 +1220,11 @@ export class DotLottie {
     this._lastFrameTime = null;
   }
 
-  private _startAnimationLoop(): void {
+  protected _startAnimationLoop(): void {
     // Start if we don't already have an active loop and either:
     // 1. The animation should be playing, OR
     // 2. The state machine is running
-    if (
-      this._animationFrameId === null &&
-      this._dotLottieCore &&
-      !this._isFrozen &&
-      (this._dotLottieCore.status() === CoreStatus.Playing || this._isStateMachineRunning)
-    ) {
+    if (this._animationFrameId === null && this._dotLottieCore && !this._isFrozen && this._needsFrames()) {
       this._animationFrameId = this._frameManager.requestAnimationFrame(this._boundAnimationLoop);
     }
   }
@@ -1230,7 +1237,7 @@ export class DotLottie {
     }
 
     // Continue the loop if either the animation is playing OR the state machine is running
-    if (this._dotLottieCore.status() !== CoreStatus.Playing && !this._isStateMachineRunning) {
+    if (!this._needsFrames()) {
       this._stopAnimationLoop();
 
       return;
@@ -1243,7 +1250,7 @@ export class DotLottie {
 
       this._lastFrameTime = time;
 
-      const advanced = this._isStateMachineRunning ? this._dotLottieCore.sm_tick(dt) : this._dotLottieCore.tick(dt);
+      const advanced = this._advance(this._dotLottieCore, dt);
 
       if (this._isStateMachineRunning) {
         this._drainSmEvents();
@@ -1550,7 +1557,7 @@ export class DotLottie {
    * Recalculates and updates canvas dimensions based on current size.
    * Call this when the canvas container size changes to maintain proper rendering. Usually handled by autoResize.
    */
-  private _syncCanvasSize(): void {
+  protected _syncCanvasSize(): void {
     if (!(IS_BROWSER && this._canvas instanceof HTMLCanvasElement)) return;
 
     const dpr = this._renderConfig.devicePixelRatio || window.devicePixelRatio || 1;
@@ -2366,7 +2373,7 @@ export class DotLottie {
       this._cleanupStateMachineListeners();
 
       // Stop animation loop if animation is not playing
-      if (this._dotLottieCore.status() !== CoreStatus.Playing) {
+      if (!this._needsFrames()) {
         this._stopAnimationLoop();
       }
     }

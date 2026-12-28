@@ -38,7 +38,8 @@
     "./dotlottie-player.wasm": "./dist/dotlottie-player.wasm",
     "./dotlottie-player.simd.wasm": "./dist/dotlottie-player.simd.wasm",
     "./webgl/dotlottie-player.wasm": "./dist/webgl/dotlottie-player.wasm",
-    "./webgpu/dotlottie-player.wasm": "./dist/webgpu/dotlottie-player.wasm"
+    "./webgpu/dotlottie-player.wasm": "./dist/webgpu/dotlottie-player.wasm",
+    "./webgpu/dotlottie.script-threads.js": "./dist/webgpu/dotlottie.script-threads.js"
   },
   "files": [
     "dist"

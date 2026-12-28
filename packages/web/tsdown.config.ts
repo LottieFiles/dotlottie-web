@@ -64,9 +64,10 @@ export default [
       const dir = path.resolve(__dirname, 'dist/webgpu');
 
       await fs.promises.mkdir(dir, { recursive: true });
-      await fs.promises.copyFile(
-        path.resolve(__dirname, 'src/webgpu/dotlottie-player.wasm'),
-        path.resolve(dir, 'dotlottie-player.wasm'),
+      await Promise.all(
+        ['dotlottie-player.wasm', 'dotlottie.script-threads.js'].map((file) =>
+          fs.promises.copyFile(path.resolve(__dirname, 'src/webgpu', file), path.resolve(dir, file)),
+        ),
       );
     },
   }),
