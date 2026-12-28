@@ -1,5 +1,11 @@
 # @lottiefiles/dotlottie-svelte
 
+## 0.12.5
+### Patch Changes
+
+- Updated dependencies [404423f]
+  - @lottiefiles/dotlottie-web@0.86.0
+
 ## 0.12.4
 ### Patch Changes
 
