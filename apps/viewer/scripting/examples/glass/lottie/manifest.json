@@ -1,0 +1,17 @@
+{
+  "version": "2",
+  "animations": [{ "id": "tiles" }],
+  "scripts": [
+    {
+      "id": "glass",
+      "width": 1280,
+      "height": 720,
+      "inputs": [
+        { "id": "bend", "name": "Bend", "type": "number", "value": 0.7, "min": 0, "max": 1, "step": 0.01 },
+        { "id": "frost", "name": "Frost", "type": "number", "value": 0.12, "min": 0, "max": 1, "step": 0.01 },
+        { "id": "tint", "name": "Tint", "type": "color", "value": "#FFFFFF1F" }
+      ]
+    }
+  ],
+  "initial": { "script": "glass" }
+}

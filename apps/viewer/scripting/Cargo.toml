@@ -1,0 +1,51 @@
+[package]
+name = "scripting-examples"
+version = "0.0.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[lib]
+name = "kit"
+
+[dependencies]
+wit-bindgen = { version = "0.64", default-features = false, features = ["macros", "realloc", "bitflags"] }
+
+[[example]]
+name = "glide"
+path = "examples/glide/main.rs"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "ink"
+path = "examples/ink/main.rs"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "particles"
+path = "examples/particles/main.rs"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "glass"
+path = "examples/glass/main.rs"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "card"
+path = "examples/card/main.rs"
+crate-type = ["cdylib"]
+
+[[example]]
+name = "chart"
+path = "examples/chart/main.rs"
+crate-type = ["cdylib"]
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "z"
+panic = "abort"
+strip = true
+
+[workspace]

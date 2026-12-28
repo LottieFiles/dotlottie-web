@@ -1,0 +1,28 @@
+{
+  "version": "2",
+  "animations": [],
+  "scripts": [
+    {
+      "id": "particles",
+      "width": 1280,
+      "height": 720,
+      "inputs": [
+        { "id": "word", "name": "Word", "type": "text", "value": "dotLottie", "maxLength": 18 },
+        {
+          "id": "colors",
+          "name": "Colors",
+          "type": "choice",
+          "value": 0,
+          "options": [
+            { "value": 0, "name": "Ember" },
+            { "value": 1, "name": "Lagoon" },
+            { "value": 2, "name": "Violet" },
+            { "value": 3, "name": "Forest" }
+          ]
+        },
+        { "id": "millions", "name": "Millions", "type": "number", "value": 1, "min": 0.25, "max": 2, "step": 0.25 }
+      ]
+    }
+  ],
+  "initial": { "script": "particles" }
+}

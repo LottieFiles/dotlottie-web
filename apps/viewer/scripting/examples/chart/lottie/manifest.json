@@ -1,0 +1,30 @@
+{
+  "version": "2",
+  "animations": [],
+  "scripts": [
+    {
+      "id": "chart",
+      "width": 1280,
+      "height": 720,
+      "inputs": [
+        { "id": "title", "name": "Title", "type": "text", "value": "Monthly plays", "maxLength": 32 },
+        {
+          "id": "kind",
+          "name": "Kind",
+          "type": "choice",
+          "value": 0,
+          "options": [{ "value": 0, "name": "Line" }, { "value": 1, "name": "Bars" }]
+        },
+        { "id": "accent", "name": "Accent", "type": "color", "value": "#5B3DF5" },
+        {
+          "id": "values",
+          "name": "Values",
+          "type": "numbers",
+          "value": [18200, 21400, 19800, 26900, 24100, 31600, 29300, 38400, 35200, 44800, 41900, 52600]
+        },
+        { "id": "labels", "name": "Labels", "type": "text", "value": "Jan,Feb,Mar,Apr,May,Jun,Jul,Aug,Sep,Oct,Nov,Dec" }
+      ]
+    }
+  ],
+  "initial": { "script": "chart" }
+}

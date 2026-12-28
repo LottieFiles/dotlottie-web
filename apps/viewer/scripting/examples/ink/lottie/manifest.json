@@ -1,0 +1,6 @@
+{
+  "version": "2",
+  "animations": [],
+  "scripts": [{ "id": "ink", "width": 1280, "height": 720 }],
+  "initial": { "script": "ink" }
+}
