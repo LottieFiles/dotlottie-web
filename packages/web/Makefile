@@ -41,7 +41,7 @@ WASM_CARGO_PROFILE ?= CARGO_PROFILE_RELEASE_OPT_LEVEL=2 CARGO_PROFILE_RELEASE_LT
 WASM_FEATURES_COMMON ?= tvg,tvg-cpu,tvg-png,tvg-jpg,tvg-webp,tvg-ttf,tvg-otf,tvg-lottie-expressions,dotlottie,theming,state-machines,audio,audio-wav,audio-flac,audio-ogg,audio-m4a,wasm-bindgen-api
 WASM_FEATURES_SW     ?= $(WASM_FEATURES_COMMON)
 WASM_FEATURES_WEBGL  ?= $(WASM_FEATURES_COMMON),tvg-gl,webgl
-WASM_FEATURES_WEBGPU ?= $(WASM_FEATURES_COMMON),tvg-wg,webgpu
+WASM_FEATURES_WEBGPU ?= $(WASM_FEATURES_COMMON),tvg-wg,webgpu,experimental-scripting
 
 # sed -i behaves differently on macOS (BSD) vs Linux (GNU)
 ifeq ($(shell uname),Darwin)
@@ -166,7 +166,8 @@ wasm-webgl:
 # WebGPU build — requires web_sys_unstable_apis cfg for all Gpu* web-sys types
 wasm-webgpu:
 	$(call print_build_info,WebGPU,$(WASM_FEATURES_WEBGPU),$(WEB_SRC_WEBGPU))
-	$(call wasm_build,tvg-wg$(comma)webgpu,--cfg=web_sys_unstable_apis,$(WASM_OUT_BASE)/wasm-webgpu,$(WEB_SRC_WEBGPU))
+	$(call wasm_build,tvg-wg$(comma)webgpu$(comma)experimental-scripting,--cfg=web_sys_unstable_apis --remap-path-prefix=$(HOME)=home,$(WASM_OUT_BASE)/wasm-webgpu,$(WEB_SRC_WEBGPU))
+	cp $(DOTLOTTIE_RS_CRATE)/src/script/runtime/threads.js $(WEB_SRC_WEBGPU)/dotlottie.script-threads.js
 	@printf "$(BOLD)$(GREEN)✓ Done$(RESET) → $(WEB_SRC_WEBGPU)\n\n"
 
 # Build all three variants

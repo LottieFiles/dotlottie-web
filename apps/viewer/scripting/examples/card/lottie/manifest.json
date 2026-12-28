@@ -1,0 +1,28 @@
+{
+  "version": "2",
+  "animations": [],
+  "scripts": [
+    {
+      "id": "card",
+      "width": 1280,
+      "height": 720,
+      "inputs": [
+        { "id": "name", "name": "Name", "type": "text", "value": "Ada Lovelace", "maxLength": 22 },
+        {
+          "id": "finish",
+          "name": "Finish",
+          "type": "choice",
+          "value": 0,
+          "options": [
+            { "value": 0, "name": "Hologram" },
+            { "value": 1, "name": "Metal" },
+            { "value": 2, "name": "Galaxy" }
+          ]
+        },
+        { "id": "tint", "name": "Tint", "type": "color", "value": "#5B3DF5" },
+        { "id": "flipped", "name": "Flipped", "type": "boolean", "value": false }
+      ]
+    }
+  ],
+  "initial": { "script": "card" }
+}

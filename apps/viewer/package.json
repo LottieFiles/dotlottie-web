@@ -5,7 +5,7 @@
   "homepage": "https://lottiefiles.github.io/dotlottie-web/",
   "private": true,
   "scripts": {
-    "build": "tsc && vite build && cp dist/index.html dist/404.html",
+    "build": "tsc && vite build && cp dist/index.html dist/404.html && cp dist/index.html dist/scripting.html",
     "dev": "vite --mode=development",
     "preview": "vite preview"
   },
