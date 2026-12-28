@@ -30,7 +30,3 @@ h5,
 h6 {
   font-family: Arboria, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, Roboto, Arial, sans-serif;
 }
-
-body:has(#scripting) > div:not(#root) {
-  display: none;
-}

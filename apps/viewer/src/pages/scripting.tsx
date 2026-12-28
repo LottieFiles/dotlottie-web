@@ -121,8 +121,8 @@ export const Scripting = (): JSX.Element => {
   };
 
   return (
-    <div id="scripting" className="min-h-screen text-gray-300 bg-gray-950">
-      <main className="max-w-6xl px-4 pt-8 pb-12 mx-auto sm:px-6">
+    <div className="min-h-screen text-gray-300 bg-gray-950">
+      <main className="max-w-6xl px-4 pt-16 pb-12 mx-auto sm:px-6">
         <Link to="/" className="text-sm text-[#00deb5] hover:underline">
           &larr; Back to Viewer
         </Link>
