@@ -594,6 +594,44 @@ describe.each([
   });
 
   test.each([
+    { order: ['data', 'src'] },
+    { order: ['src', 'data'] },
+  ])('keeps data over src for attributes declared as $order', async ({ order }) => {
+    const data = await fetch(lottieSrc).then((res) => res.text());
+    const element = document.createElement(elementName) as DotLottieWC | DotLottieWorkerWC;
+
+    for (const name of order) {
+      element.setAttribute(name, name === 'data' ? data : src);
+    }
+
+    document.body.appendChild(element);
+
+    expect(element.data).toBe(data);
+
+    element.remove();
+  });
+
+  test('loads a new src set after data', async () => {
+    const { element } = render(elementName, {});
+
+    await vi.waitFor(() => {
+      expect(element.dotLottie?.isReady).toBe(true);
+    });
+
+    // eslint-disable-next-line @typescript-eslint/promise-function-async
+    element.data = await fetch(lottieSrc).then((res) => res.json());
+
+    const load = vi.spyOn(element.dotLottie as DotLottie | DotLottieWorker, 'load');
+
+    element.src = src;
+
+    expect(load).toHaveBeenCalledTimes(1);
+    expect(load.mock.calls[0]?.[0].data).toBeUndefined();
+    expect(load.mock.calls[0]?.[0].src).toBe(src);
+    expect(element.data).toBeUndefined();
+  });
+
+  test.each([
     { via: 'property', setSrc: (el: HTMLElement & { src?: string }, value: string) => (el.src = value) },
     { via: 'attribute', setSrc: (el: HTMLElement, value: string) => el.setAttribute('src', value) },
   ])('keeps the animationId when the src $via changes', async ({ setSrc }) => {

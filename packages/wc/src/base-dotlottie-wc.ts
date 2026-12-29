@@ -87,10 +87,11 @@ export abstract class BaseDotLottieWC<T extends DotLottie | DotLottieWorker> ext
     this._src = value;
 
     if (value && this.dotLottie) {
+      // The player gives `data` precedence over `src`, so drop the older data.
+      this._data = undefined;
       this.dotLottie.load({
         ...this._declaredConfig(),
         src: value,
-        data: this._data,
         animationId: this._animationId,
       });
     }
